@@ -1,0 +1,51 @@
+# Logs and runtime
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Generated Prisma Client and engines
+server/src/generated/
+*.tmp*
+*.dll.node
+
+# Local database files
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Environment and sensitive credentials
+.env
+.env*.local
+.env.production
+.env.development
+*.pem
+*.key
+*.cert
+
+# Uploaded user media files
+uploads/
+server/uploads/*
+!server/uploads/.gitkeep
+
+# Build and distribution
+dist/
+build/
+.expo/
+.expo-shared/
+web-build/
+*.tsbuildinfo
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDEs and editors
+.vscode/
+.idea/
+*.swp
+*.swo

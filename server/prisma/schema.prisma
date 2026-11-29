@@ -1,0 +1,88 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/client"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  name      String
+  email     String   @unique
+  password  String
+  role      String   @default("EMPLOYEE") // "ADMIN" | "EMPLOYEE"
+  phone     String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sales     Sale[]
+}
+
+model Product {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  name        String
+  description String?
+  price       Float
+  stock       Int      @default(0)
+  category    String   @default("Geral")
+  sku         String?  @unique
+  imageUrl    String?
+  images      String[] @default([])
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  saleItems   SaleItem[]
+}
+
+model Client {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  name      String
+  email     String?
+  phone     String?
+  document  String?  // CPF/CNPJ
+  address   String?
+  city      String?
+  state     String?
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sales     Sale[]
+}
+
+model Sale {
+  id            String     @id @default(auto()) @map("_id") @db.ObjectId
+  saleNumber    Int?
+  totalAmount   Float
+  paymentMethod String     @default("PIX") // PIX, DINHEIRO, CARTAO_CREDITO, CARTAO_DEBITO
+  status        String     @default("PENDING_PAYMENT") // PENDING_PAYMENT, COMPLETED, CANCELLED
+  notes         String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  employeeId    String     @db.ObjectId
+  employee      User       @relation(fields: [employeeId], references: [id])
+
+  clientId      String     @db.ObjectId
+  client        Client     @relation(fields: [clientId], references: [id])
+
+  items         SaleItem[]
+}
+
+model SaleItem {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  quantity  Int
+  unitPrice Float
+  subtotal  Float
+
+  saleId    String   @db.ObjectId
+  sale      Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+
+  productId String   @db.ObjectId
+  product   Product  @relation(fields: [productId], references: [id])
+}

@@ -1,0 +1,234 @@
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  TouchableOpacity,
+  ActivityIndicator,
+  SafeAreaView,
+  Platform,
+  StatusBar
+} from 'react-native';
+import { mobileApi } from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import { Sale } from '../types';
+
+interface HistoryScreenProps {
+  navigation: any;
+}
+
+export const HistoryScreen: React.FC<HistoryScreenProps> = ({ navigation }) => {
+  const { user } = useAuth();
+  const [sales, setSales] = useState<Sale[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const loadHistory = async () => {
+    try {
+      setLoading(true);
+      const data = await mobileApi.getMySales(user?.id);
+      setSales(data);
+    } catch (err) {
+      console.error('Erro ao carregar histórico:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadHistory();
+  }, []);
+
+  const formatCurrency = (val: number) => {
+    return `R$ ${val.toFixed(2).replace('.', ',')}`;
+  };
+
+  const formatDate = (dateStr: string) => {
+    const d = new Date(dateStr);
+    return d.toLocaleDateString('pt-BR') + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  };
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <View style={styles.header}>
+        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+          <Text style={styles.backButtonText}>← Voltar</Text>
+        </TouchableOpacity>
+        <Text style={styles.title}>Minhas Vendas</Text>
+        <TouchableOpacity style={styles.refreshBtn} onPress={loadHistory}>
+          <Text style={styles.refreshText}>↻</Text>
+        </TouchableOpacity>
+      </View>
+
+      {loading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#4f46e5" />
+          <Text style={styles.loadingText}>Carregando histórico...</Text>
+        </View>
+      ) : sales.length === 0 ? (
+        <View style={styles.emptyContainer}>
+          <Text style={styles.emptyTitle}>Nenhuma venda realizada</Text>
+          <Text style={styles.emptySubtitle}>
+            Toque em "Registrar Venda" na tela inicial para fazer seu primeiro pedido!
+          </Text>
+        </View>
+      ) : (
+        <FlatList
+          data={sales}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.listContent}
+          renderItem={({ item }) => (
+            <View style={styles.saleCard}>
+              <View style={styles.saleHeader}>
+                <View style={styles.orderBadge}>
+                  <Text style={styles.orderBadgeText}>Pedido #{item.saleNumber || 1}</Text>
+                </View>
+                <Text style={styles.saleAmount}>{formatCurrency(item.totalAmount)}</Text>
+              </View>
+
+              <Text style={styles.clientName}>Cliente: {item.client?.name}</Text>
+              <Text style={styles.saleDate}>{formatDate(item.createdAt)}</Text>
+
+              <View style={styles.itemsDivider} />
+
+              <View style={styles.itemsSummary}>
+                <Text style={styles.itemsCountText}>
+                  {item.items?.length || 0} produto(s) • Pagamento via {item.paymentMethod}
+                </Text>
+              </View>
+            </View>
+          )}
+        />
+      )}
+    </SafeAreaView>
+  );
+};
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#0f172a',
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : 0,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#1e293b',
+  },
+  backButton: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    backgroundColor: '#1e293b',
+    borderRadius: 10,
+  },
+  backButtonText: {
+    color: '#cbd5e1',
+    fontWeight: '700',
+    fontSize: 12,
+  },
+  title: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: '900',
+  },
+  refreshBtn: {
+    padding: 6,
+  },
+  refreshText: {
+    color: '#818cf8',
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+  listContent: {
+    padding: 16,
+  },
+  saleCard: {
+    backgroundColor: '#1e293b',
+    borderRadius: 18,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  saleHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  orderBadge: {
+    backgroundColor: '#334155',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  orderBadgeText: {
+    color: '#cbd5e1',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  saleAmount: {
+    color: '#10b981',
+    fontSize: 16,
+    fontWeight: '900',
+  },
+  clientName: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  saleDate: {
+    color: '#64748b',
+    fontSize: 11,
+    marginTop: 2,
+  },
+  itemsDivider: {
+    height: 1,
+    backgroundColor: '#33415560',
+    marginVertical: 10,
+  },
+  itemsSummary: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  itemsCountText: {
+    color: '#94a3b8',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    color: '#94a3b8',
+    fontSize: 12,
+    marginTop: 12,
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 32,
+  },
+  emptyIcon: {
+    fontSize: 48,
+    marginBottom: 12,
+  },
+  emptyTitle: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  emptySubtitle: {
+    color: '#94a3b8',
+    fontSize: 12,
+    marginTop: 4,
+    textAlign: 'center',
+  },
+});

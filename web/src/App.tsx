@@ -1,0 +1,83 @@
+import React, { useState } from 'react';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { Login } from './pages/Login';
+import { Sidebar } from './components/Sidebar';
+import { Navbar } from './components/Navbar';
+import { Dashboard } from './pages/Dashboard';
+import { Employees } from './pages/Employees';
+import { Products } from './pages/Products';
+import { Clients } from './pages/Clients';
+import { Sales } from './pages/Sales';
+
+const MainLayout: React.FC = () => {
+  const { user, loading } = useAuth();
+  const [currentTab, setCurrentTab] = useState('dashboard');
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-900 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-12 h-12 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-sm font-semibold text-slate-400">Iniciando Servih Painel...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Login />;
+  }
+
+  const tabTitles: Record<string, { title: string; subtitle: string }> = {
+    dashboard: {
+      title: 'Dashboard de Vendas',
+      subtitle: 'Visão geral do faturamento e vendas recebidas do aplicativo móvel'
+    },
+    employees: {
+      title: 'Controle de Funcionários',
+      subtitle: 'Cadastre e gerencie a equipe de vendas com permissão de acesso ao app'
+    },
+    products: {
+      title: 'Catálogo de Produtos',
+      subtitle: 'Gerenciamento de estoque, categorias e preços de produtos'
+    },
+    clients: {
+      title: 'Base de Clientes',
+      subtitle: 'Carteira de clientes cadastrados no sistema e no app'
+    },
+    sales: {
+      title: 'Monitor de Vendas',
+      subtitle: 'Histórico detalhado de vendas registradas pelo time'
+    }
+  };
+
+  const currentInfo = tabTitles[currentTab] || { title: 'Servih', subtitle: '' };
+
+  return (
+    <div className="flex min-h-screen bg-slate-50">
+      <Sidebar currentTab={currentTab} setCurrentTab={setCurrentTab} />
+
+      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
+        <Navbar title={currentInfo.title} subtitle={currentInfo.subtitle} />
+
+        <main className="flex-1 pb-12">
+          {currentTab === 'dashboard' && <Dashboard onNavigateToTab={setCurrentTab} />}
+          {currentTab === 'employees' && <Employees />}
+          {currentTab === 'products' && <Products />}
+          {currentTab === 'clients' && <Clients />}
+          {currentTab === 'sales' && <Sales />}
+        </main>
+      </div>
+    </div>
+  );
+};
+
+export function App() {
+  return (
+    <AuthProvider>
+      <MainLayout />
+    </AuthProvider>
+  );
+}
+
+export default App;

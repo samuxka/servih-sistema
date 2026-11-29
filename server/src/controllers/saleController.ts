@@ -1,0 +1,342 @@
+import { Response } from 'express';
+import { prisma } from '../lib/prisma';
+import { AuthenticatedRequest } from '../middlewares/auth';
+
+export const saleController = {
+  // Criar nova venda (usado pelo App Mobile e Web)
+  async create(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const employeeId = req.user?.id;
+      if (!employeeId) {
+        res.status(401).json({ error: 'Funcionário não identificado' });
+        return;
+      }
+
+      const {
+        clientId,
+        newClient, // Opcional: { name, phone, email, document }
+        items,     // [{ productId, quantity }]
+        paymentMethod,
+        notes
+      } = req.body;
+
+      if (!items || !Array.isArray(items) || items.length === 0) {
+        res.status(400).json({ error: 'A venda deve conter pelo menos um produto' });
+        return;
+      }
+
+      // 1. Pré-busca de todos os produtos envolvidos FORA da transação (reduz latência de rede no Atlas)
+      const productIds = items.map((i: any) => String(i.productId));
+      const existingProducts = await prisma.product.findMany({
+        where: { id: { in: productIds } }
+      });
+      const productMap = new Map(existingProducts.map((p) => [p.id, p]));
+
+      // 2. Validações preliminares antes de iniciar a transação
+      let calculatedTotal = 0;
+      const saleItemsToCreate: {
+        productId: string;
+        quantity: number;
+        unitPrice: number;
+        subtotal: number;
+      }[] = [];
+
+      for (const item of items) {
+        const product = productMap.get(item.productId);
+        if (!product) {
+          res.status(400).json({ error: `Produto com ID ${item.productId} não encontrado` });
+          return;
+        }
+        if (!product.active) {
+          res.status(400).json({ error: `O produto "${product.name}" está inativo` });
+          return;
+        }
+        const quantity = Number(item.quantity) || 1;
+        if (quantity <= 0) {
+          res.status(400).json({ error: `Quantidade inválida para o produto "${product.name}"` });
+          return;
+        }
+        if (product.stock < quantity) {
+          res.status(400).json({
+            error: `Estoque insuficiente para "${product.name}". Disponível: ${product.stock}, Solicitado: ${quantity}`
+          });
+          return;
+        }
+
+        const unitPrice = product.price;
+        const subtotal = Number((unitPrice * quantity).toFixed(2));
+        calculatedTotal += subtotal;
+
+        saleItemsToCreate.push({
+          productId: product.id,
+          quantity,
+          unitPrice,
+          subtotal
+        });
+      }
+      calculatedTotal = Number(calculatedTotal.toFixed(2));
+
+      // 3. Transação atômica rápida com timeout estendido para conexões remotas (ex: MongoDB Atlas)
+      const result = await prisma.$transaction(
+        async (tx) => {
+          let finalClientId = clientId;
+
+          // Se enviou dados para criar cliente na hora
+          if (!finalClientId && newClient && newClient.name) {
+            const createdClient = await tx.client.create({
+              data: {
+                name: newClient.name.trim(),
+                phone: newClient.phone ? newClient.phone.trim() : null,
+                email: newClient.email ? newClient.email.trim() : null,
+                document: newClient.document ? newClient.document.trim() : null,
+                address: newClient.address || null
+              }
+            });
+            finalClientId = createdClient.id;
+          }
+
+          if (!finalClientId) {
+            throw new Error('Cliente não selecionado ou dados do novo cliente incompletos');
+          }
+
+          // Abater estoque em paralelo
+          await Promise.all(
+            saleItemsToCreate.map((item) =>
+              tx.product.update({
+                where: { id: item.productId },
+                data: {
+                  stock: { decrement: item.quantity }
+                }
+              })
+            )
+          );
+
+          const currentSalesCount = await tx.sale.count();
+          const saleNumber = currentSalesCount + 1;
+
+          // Criar venda com seus itens (inicia como PENDING_PAYMENT aguardando confirmação no painel)
+          const sale = await tx.sale.create({
+            data: {
+              saleNumber,
+              totalAmount: calculatedTotal,
+              paymentMethod: paymentMethod || 'PIX',
+              status: 'PENDING_PAYMENT',
+              notes: notes || null,
+              employeeId,
+              clientId: finalClientId,
+              items: {
+                create: saleItemsToCreate
+              }
+            },
+            include: {
+              employee: { select: { id: true, name: true, email: true } },
+              client: true,
+              items: {
+                include: {
+                  product: {
+                    select: { id: true, name: true, category: true, imageUrl: true }
+                  }
+                }
+              }
+            }
+          });
+
+          return sale;
+        },
+        {
+          maxWait: 10000, // Tempo máximo aguardando início da transação (10s)
+          timeout: 20000, // Timeout para execução interativa no Atlas (20s)
+        }
+      );
+
+      res.status(201).json(result);
+    } catch (error: any) {
+      console.error('Erro ao registrar venda:', error);
+      res.status(400).json({ error: error.message || 'Erro ao registrar venda' });
+    }
+  },
+
+  // Listar vendas com detalhes
+  async list(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const { employeeId, clientId, startDate, endDate, limit } = req.query;
+
+      const empIdStr = employeeId && String(employeeId) !== 'undefined' && String(employeeId).trim() !== '' ? String(employeeId).trim() : null;
+      const cliIdStr = clientId && String(clientId) !== 'undefined' && String(clientId).trim() !== '' ? String(clientId).trim() : null;
+
+      const where: any = {};
+      if (empIdStr) where.employeeId = empIdStr;
+      if (cliIdStr) where.clientId = cliIdStr;
+
+      if (startDate || endDate) {
+        where.createdAt = {};
+        if (startDate) where.createdAt.gte = new Date(String(startDate));
+        if (endDate) where.createdAt.lte = new Date(String(endDate));
+      }
+
+      // Se usuário for funcionário comum (não admin), pode ver as vendas dele ou todas
+      const take = limit ? Number(limit) : 50;
+
+      const sales = await prisma.sale.findMany({
+        where,
+        take,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          employee: { select: { id: true, name: true, email: true } },
+          client: { select: { id: true, name: true, phone: true, document: true } },
+          items: {
+            include: {
+              product: { select: { id: true, name: true, category: true } }
+            }
+          }
+        }
+      });
+
+      res.json(sales);
+    } catch (error) {
+      console.error('Erro ao listar vendas:', error);
+      res.status(500).json({ error: 'Erro ao listar vendas' });
+    }
+  },
+
+  // Buscar detalhes de uma venda por ID
+  async getById(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+
+      const sale = await prisma.sale.findUnique({
+        where: { id },
+        include: {
+          employee: { select: { id: true, name: true, email: true, phone: true } },
+          client: true,
+          items: {
+            include: {
+              product: true
+            }
+          }
+        }
+      });
+
+      if (!sale) {
+        res.status(404).json({ error: 'Venda não encontrada' });
+        return;
+      }
+
+      res.json(sale);
+    } catch (error) {
+      console.error('Erro ao buscar venda:', error);
+      res.status(500).json({ error: 'Erro ao buscar venda' });
+    }
+  },
+
+  // Confirmar pagamento da venda (conclui o pedido)
+  async confirmPayment(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+
+      const sale = await prisma.sale.findUnique({
+        where: { id }
+      });
+
+      if (!sale) {
+        res.status(404).json({ error: 'Venda não encontrada' });
+        return;
+      }
+
+      if (sale.status === 'COMPLETED') {
+        res.status(400).json({ error: 'O pagamento desta venda já foi confirmado anteriormente' });
+        return;
+      }
+
+      const updated = await prisma.sale.update({
+        where: { id },
+        data: {
+          status: 'COMPLETED'
+        },
+        include: {
+          employee: { select: { id: true, name: true, email: true, phone: true } },
+          client: true,
+          items: {
+            include: {
+              product: true
+            }
+          }
+        }
+      });
+
+      res.json(updated);
+    } catch (error: any) {
+      console.error('Erro ao confirmar pagamento:', error);
+      res.status(500).json({ error: error.message || 'Erro ao confirmar pagamento' });
+    }
+  },
+
+  // Estatísticas para o Dashboard Administrativo
+  async getDashboardStats(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      // Total de vendas hoje
+      const salesToday = await prisma.sale.findMany({
+        where: {
+          createdAt: { gte: today }
+        },
+        select: { totalAmount: true }
+      });
+
+      const revenueToday = salesToday.reduce((acc, s) => acc + s.totalAmount, 0);
+      const countSalesToday = salesToday.length;
+
+      // Totais gerais
+      const totalSalesCount = await prisma.sale.count();
+      const allSales = await prisma.sale.findMany({
+        select: { totalAmount: true }
+      });
+      const totalRevenue = allSales.reduce((acc, s) => acc + s.totalAmount, 0);
+
+      const totalEmployees = await prisma.user.count({ where: { active: true } });
+      const totalProducts = await prisma.product.count({ where: { active: true } });
+      const totalClients = await prisma.client.count();
+
+      // Produtos com estoque baixo (< 5)
+      const lowStockProducts = await prisma.product.findMany({
+        where: { active: true, stock: { lte: 5 } },
+        take: 5,
+        orderBy: { stock: 'asc' }
+      });
+
+      // Últimas 8 vendas
+      const recentSales = await prisma.sale.findMany({
+        take: 8,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          employee: { select: { name: true } },
+          client: { select: { name: true } },
+          items: {
+            include: {
+              product: { select: { name: true } }
+            }
+          }
+        }
+      });
+
+      res.json({
+        summary: {
+          revenueToday: Number(revenueToday.toFixed(2)),
+          countSalesToday,
+          totalRevenue: Number(totalRevenue.toFixed(2)),
+          totalSalesCount,
+          totalEmployees,
+          totalProducts,
+          totalClients
+        },
+        lowStockProducts,
+        recentSales
+      });
+    } catch (error) {
+      console.error('Erro ao buscar estatísticas do dashboard:', error);
+      res.status(500).json({ error: 'Erro ao buscar estatísticas do dashboard' });
+    }
+  }
+};

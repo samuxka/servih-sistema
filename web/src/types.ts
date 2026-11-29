@@ -1,0 +1,97 @@
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  role: 'ADMIN' | 'EMPLOYEE';
+  phone?: string | null;
+  active: boolean;
+  createdAt?: string;
+  _count?: {
+    sales: number;
+  };
+}
+
+export interface Product {
+  id: string;
+  name: string;
+  description?: string | null;
+  price: number;
+  stock: number;
+  category: string;
+  sku?: string | null;
+  imageUrl?: string | null;
+  images?: string[];
+  active: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface Client {
+  id: string;
+  name: string;
+  email?: string | null;
+  phone?: string | null;
+  document?: string | null;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
+  notes?: string | null;
+  createdAt?: string;
+  _count?: {
+    sales: number;
+  };
+}
+
+export interface SaleItem {
+  id: string;
+  quantity: number;
+  unitPrice: number;
+  subtotal: number;
+  productId: string;
+  product?: {
+    id: string;
+    name: string;
+    category: string;
+    imageUrl?: string | null;
+  };
+}
+
+export interface Sale {
+  id: string;
+  saleNumber: number;
+  totalAmount: number;
+  paymentMethod: string;
+  status: 'PENDING_PAYMENT' | 'COMPLETED' | 'CANCELLED';
+  notes?: string | null;
+  createdAt: string;
+  employeeId: string;
+  employee: {
+    id: string;
+    name: string;
+    email: string;
+    phone?: string | null;
+  };
+  clientId: string;
+  client: {
+    id: string;
+    name: string;
+    phone?: string | null;
+    document?: string | null;
+    email?: string | null;
+  };
+  items: SaleItem[];
+}
+
+export interface DashboardStats {
+  summary: {
+    revenueToday: number;
+    countSalesToday: number;
+    totalRevenue: number;
+    totalSalesCount: number;
+    totalEmployees: number;
+    totalProducts: number;
+    totalClients: number;
+  };
+  lowStockProducts: Product[];
+  recentSales: Sale[];
+}

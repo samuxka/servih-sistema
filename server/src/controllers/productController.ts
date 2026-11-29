@@ -1,0 +1,200 @@
+import { Request, Response } from 'express';
+import { prisma } from '../lib/prisma';
+
+export const productController = {
+  async list(req: Request, res: Response): Promise<void> {
+    try {
+      const { search, category, activeOnly } = req.query;
+
+      const searchStr = search && String(search).trim() !== '' && String(search) !== 'undefined' ? String(search).trim() : null;
+      const categoryStr = category && String(category).trim() !== '' && String(category) !== 'undefined' && String(category) !== 'Todas' ? String(category).trim() : null;
+
+      const where: any = {};
+      if (activeOnly === 'true') {
+        where.active = true;
+      }
+      if (categoryStr) {
+        where.category = categoryStr;
+      }
+      if (searchStr) {
+        where.OR = [
+          { name: { contains: searchStr, mode: 'insensitive' } },
+          { description: { contains: searchStr, mode: 'insensitive' } },
+          { sku: { contains: searchStr, mode: 'insensitive' } }
+        ];
+      }
+
+      const products = await prisma.product.findMany({
+        where,
+        orderBy: { name: 'asc' }
+      });
+
+      res.json(products);
+    } catch (error) {
+      console.error('Erro ao listar produtos:', error);
+      res.status(500).json({ error: 'Erro ao listar produtos' });
+    }
+  },
+
+  async getCategories(req: Request, res: Response): Promise<void> {
+    try {
+      const categories = await prisma.product.findMany({
+        select: { category: true },
+        distinct: ['category']
+      });
+      res.json(categories.map(c => c.category));
+    } catch (error) {
+      res.status(500).json({ error: 'Erro ao buscar categorias' });
+    }
+  },
+
+  async getById(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const product = await prisma.product.findUnique({
+        where: { id }
+      });
+
+      if (!product) {
+        res.status(404).json({ error: 'Produto não encontrado' });
+        return;
+      }
+
+      res.json(product);
+    } catch (error) {
+      console.error('Erro ao buscar produto:', error);
+      res.status(500).json({ error: 'Erro ao buscar produto' });
+    }
+  },
+
+  async create(req: Request, res: Response): Promise<void> {
+    try {
+      const { name, description, price, stock, category, sku, imageUrl, images, active } = req.body;
+
+      if (!name || price === undefined) {
+        res.status(400).json({ error: 'Nome e preço são obrigatórios' });
+        return;
+      }
+
+      if (sku) {
+        const existingSku = await prisma.product.findUnique({
+          where: { sku: String(sku).trim() }
+        });
+        if (existingSku) {
+          res.status(400).json({ error: 'Já existe um produto com este SKU/Código' });
+          return;
+        }
+      }
+
+      // Constrói lista de imagens
+      let imagesList: string[] = [];
+      if (Array.isArray(images)) {
+        imagesList = images.filter((img) => typeof img === 'string' && img.trim() !== '');
+      } else if (imageUrl) {
+        imagesList = [imageUrl];
+      }
+
+      const mainImage = imagesList.length > 0 ? imagesList[0] : (imageUrl || null);
+
+      const product = await prisma.product.create({
+        data: {
+          name,
+          description: description || null,
+          price: Number(price),
+          stock: stock !== undefined ? Number(stock) : 0,
+          category: category || 'Geral',
+          sku: sku ? String(sku).trim() : null,
+          imageUrl: mainImage,
+          images: imagesList,
+          active: active !== undefined ? Boolean(active) : true
+        }
+      });
+
+      res.status(201).json(product);
+    } catch (error) {
+      console.error('Erro ao criar produto:', error);
+      res.status(500).json({ error: 'Erro ao criar produto' });
+    }
+  },
+
+  async update(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const { name, description, price, stock, category, sku, imageUrl, images, active } = req.body;
+
+      const product = await prisma.product.findUnique({ where: { id } });
+      if (!product) {
+        res.status(404).json({ error: 'Produto não encontrado' });
+        return;
+      }
+
+      if (sku && sku !== product.sku) {
+        const existingSku = await prisma.product.findUnique({
+          where: { sku: String(sku).trim() }
+        });
+        if (existingSku) {
+          res.status(400).json({ error: 'Já existe um produto com este SKU/Código' });
+          return;
+        }
+      }
+
+      let imagesList = product.images;
+      let mainImage = product.imageUrl;
+
+      if (images !== undefined) {
+        imagesList = Array.isArray(images)
+          ? images.filter((img) => typeof img === 'string' && img.trim() !== '')
+          : [];
+        mainImage = imagesList.length > 0 ? imagesList[0] : (imageUrl || null);
+      } else if (imageUrl !== undefined) {
+        mainImage = imageUrl;
+        if (imageUrl && !imagesList.includes(imageUrl)) {
+          imagesList = [imageUrl, ...imagesList];
+        }
+      }
+
+      const updated = await prisma.product.update({
+        where: { id },
+        data: {
+          name: name ?? product.name,
+          description: description !== undefined ? description : product.description,
+          price: price !== undefined ? Number(price) : product.price,
+          stock: stock !== undefined ? Number(stock) : product.stock,
+          category: category ?? product.category,
+          sku: sku !== undefined ? (sku ? String(sku).trim() : null) : product.sku,
+          imageUrl: mainImage,
+          images: imagesList,
+          active: active !== undefined ? Boolean(active) : product.active
+        }
+      });
+
+      res.json(updated);
+    } catch (error) {
+      console.error('Erro ao atualizar produto:', error);
+      res.status(500).json({ error: 'Erro ao atualizar produto' });
+    }
+  },
+
+  async delete(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+
+      const itemsCount = await prisma.saleItem.count({ where: { productId: id } });
+      if (itemsCount > 0) {
+        // Se já foi vendido, apenas desativa
+        await prisma.product.update({
+          where: { id },
+          data: { active: false }
+        });
+        res.json({ message: 'Produto desativado com sucesso (registros de vendas preservados)' });
+        return;
+      }
+
+      await prisma.product.delete({ where: { id } });
+      res.json({ message: 'Produto removido com sucesso' });
+    } catch (error) {
+      console.error('Erro ao remover produto:', error);
+      res.status(500).json({ error: 'Erro ao remover produto' });
+    }
+  }
+};

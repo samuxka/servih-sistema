@@ -1,0 +1,540 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  Plus, 
+  Search, 
+  Edit, 
+  Trash2, 
+  Package, 
+  Tag, 
+  DollarSign, 
+  AlertTriangle,
+  CheckCircle2,
+  Image as ImageIcon,
+  Upload,
+  X
+} from 'lucide-react';
+import { api } from '../services/api';
+import { Product } from '../types';
+import { Modal } from '../components/Modal';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+
+export const Products: React.FC = () => {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('');
+
+  // Modal Criar/Editar
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [formData, setFormData] = useState({
+    name: '',
+    description: '',
+    price: '',
+    stock: '',
+    category: 'Geral',
+    sku: '',
+    imageUrl: '',
+    images: [] as string[],
+    active: true
+  });
+  const [isSaving, setIsSaving] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [uploadingImage, setUploadingImage] = useState(false);
+
+  // Exclusão
+  const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const loadProducts = async () => {
+    try {
+      setLoading(true);
+      const [prodsData, catsData] = await Promise.all([
+        api.getProducts({
+          search: search || undefined,
+          category: selectedCategory || undefined
+        }),
+        api.getCategories()
+      ]);
+      setProducts(prodsData);
+      setCategories(catsData);
+    } catch (err: any) {
+      console.error('Erro ao buscar produtos:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadProducts();
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search, selectedCategory]);
+
+  const handleOpenCreate = () => {
+    setEditingProduct(null);
+    setFormData({
+      name: '',
+      description: '',
+      price: '',
+      stock: '10',
+      category: categories[0] || 'Geral',
+      sku: '',
+      imageUrl: '',
+      images: [],
+      active: true
+    });
+    setFormError('');
+    setIsModalOpen(true);
+  };
+
+  const handleOpenEdit = (prod: Product) => {
+    setEditingProduct(prod);
+    const existingImages = prod.images && prod.images.length > 0
+      ? prod.images
+      : (prod.imageUrl ? [prod.imageUrl] : []);
+
+    setFormData({
+      name: prod.name,
+      description: prod.description || '',
+      price: String(prod.price),
+      stock: String(prod.stock),
+      category: prod.category,
+      sku: prod.sku || '',
+      imageUrl: prod.imageUrl || '',
+      images: existingImages,
+      active: prod.active
+    });
+    setFormError('');
+    setIsModalOpen(true);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError('');
+    setIsSaving(true);
+
+    try {
+      const payload = {
+        name: formData.name,
+        description: formData.description,
+        price: parseFloat(formData.price),
+        stock: parseInt(formData.stock, 10) || 0,
+        category: formData.category,
+        sku: formData.sku || null,
+        imageUrl: formData.images.length > 0 ? formData.images[0] : (formData.imageUrl || null),
+        images: formData.images,
+        active: formData.active
+      };
+
+      if (isNaN(payload.price) || payload.price < 0) {
+        throw new Error('Informe um preço válido');
+      }
+
+      if (editingProduct) {
+        await api.updateProduct(editingProduct.id, payload);
+      } else {
+        await api.createProduct(payload);
+      }
+      setIsModalOpen(false);
+      loadProducts();
+    } catch (err: any) {
+      setFormError(err.message || 'Erro ao salvar produto');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deletingProduct) return;
+    setIsDeleting(true);
+    try {
+      await api.deleteProduct(deletingProduct.id);
+      setDeletingProduct(null);
+      loadProducts();
+    } catch (err: any) {
+      alert(err.message || 'Erro ao remover produto');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const formatCurrency = (val: number) => {
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val);
+  };
+
+  return (
+    <div className="p-8 space-y-6 max-w-7xl mx-auto">
+      {/* Top Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-bold text-slate-800">Catálogo & Gestão de Produtos</h1>
+          <p className="text-xs text-slate-500 mt-1">
+            Cadastre os produtos que estarão disponíveis no catálogo e vendas do App Mobile
+          </p>
+        </div>
+        <button
+          onClick={handleOpenCreate}
+          className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition-colors active:scale-95"
+        >
+          <Plus className="w-4 h-4" />
+          <span>Novo Produto</span>
+        </button>
+      </div>
+
+      {/* Filtros e Busca */}
+      <div className="bg-white p-4 rounded-xl border border-slate-200 flex flex-col sm:flex-row gap-4 items-center justify-between">
+        <div className="relative w-full sm:w-80">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar por nome, SKU ou descrição..."
+            className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:bg-white transition-colors"
+          />
+        </div>
+
+        <div className="flex items-center gap-3 w-full sm:w-auto">
+          <select
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 focus:outline-none focus:border-indigo-500"
+          >
+            <option value="">Todas as Categorias</option>
+            {categories.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Grid de Produtos */}
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        {loading ? (
+          <div className="p-12 text-center">
+            <div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+            <p className="text-xs text-slate-400">Carregando catálogo de produtos...</p>
+          </div>
+        ) : products.length === 0 ? (
+          <div className="p-12 text-center">
+            <Package className="w-12 h-12 text-slate-300 mx-auto mb-2" />
+            <p className="text-sm font-semibold text-slate-600">Nenhum produto cadastrado</p>
+            <p className="text-xs text-slate-400 mt-1">Clique em 'Novo Produto' para adicionar itens ao catálogo</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50/75 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  <th className="py-4 px-6">Produto</th>
+                  <th className="py-4 px-6">Categoria</th>
+                  <th className="py-4 px-6">Preço Unitário</th>
+                  <th className="py-4 px-6">Estoque</th>
+                  <th className="py-4 px-6">Status</th>
+                  <th className="py-4 px-6 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-xs text-slate-700">
+                {products.map((prod) => (
+                  <tr key={prod.id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="py-4 px-6">
+                      <div className="flex items-center gap-3.5">
+                        {prod.imageUrl ? (
+                          <img
+                            src={api.getImageUrl(prod.imageUrl)}
+                            alt={prod.name}
+                            className="w-12 h-12 rounded-lg object-cover border border-slate-200 shrink-0"
+                          />
+                        ) : (
+                          <div className="w-12 h-12 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 shrink-0">
+                            <ImageIcon className="w-5 h-5" />
+                          </div>
+                        )}
+                        <div>
+                          <p className="font-bold text-slate-800 text-sm">{prod.name}</p>
+                          <div className="flex items-center gap-2 mt-0.5">
+                            {prod.sku && (
+                              <span className="text-[10px] font-mono text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">
+                                SKU: {prod.sku}
+                              </span>
+                            )}
+                            <p className="text-slate-400 text-[11px] truncate max-w-xs">{prod.description}</p>
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+
+                    <td className="py-4 px-6">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                        <Tag className="w-3 h-3 text-slate-400" />
+                        <span>{prod.category}</span>
+                      </span>
+                    </td>
+
+                    <td className="py-4 px-6">
+                      <span className="text-sm font-extrabold text-slate-900">
+                        {formatCurrency(prod.price)}
+                      </span>
+                    </td>
+
+                    <td className="py-4 px-6">
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold ${
+                        prod.stock <= 5
+                          ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                          : 'bg-slate-100 text-slate-700'
+                      }`}>
+                        {prod.stock <= 5 && <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />}
+                        <span>{prod.stock} em estoque</span>
+                      </span>
+                    </td>
+
+                    <td className="py-4 px-6">
+                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        prod.active
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-rose-50 text-rose-700 border border-rose-200'
+                      }`}>
+                        {prod.active ? 'Ativo' : 'Inativo'}
+                      </span>
+                    </td>
+
+                    <td className="py-4 px-6 text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          onClick={() => handleOpenEdit(prod)}
+                          className="p-2 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
+                          title="Editar Produto"
+                        >
+                          <Edit className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => setDeletingProduct(prod)}
+                          className="p-2 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 transition-colors"
+                          title="Remover / Desativar"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Modal de Criação / Edição */}
+      <Modal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title={editingProduct ? 'Editar Produto' : 'Cadastrar Novo Produto'}
+      >
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {formError && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-xs">
+              {formError}
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Nome do Produto *</label>
+            <input
+              type="text"
+              required
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              placeholder="Ex: Teclado Mecânico RGB"
+              className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-indigo-500"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Preço de Venda (R$) *</label>
+              <input
+                type="number"
+                step="0.01"
+                required
+                value={formData.price}
+                onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                placeholder="Ex: 499.90"
+                className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-indigo-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Quantidade em Estoque *</label>
+              <input
+                type="number"
+                required
+                value={formData.stock}
+                onChange={(e) => setFormData({ ...formData, stock: e.target.value })}
+                placeholder="Ex: 25"
+                className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-indigo-500"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Categoria</label>
+              <input
+                type="text"
+                value={formData.category}
+                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                placeholder="Ex: Informática, Acessórios"
+                className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-indigo-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Código / SKU</label>
+              <input
+                type="text"
+                value={formData.sku}
+                onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
+                placeholder="Ex: TEC-K2-001"
+                className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-indigo-500"
+              />
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-xs font-semibold text-slate-700">
+                Fotos do Produto ({formData.images.length})
+              </label>
+              <span className="text-[10px] text-slate-400">Você pode adicionar múltiplas fotos</span>
+            </div>
+
+            {/* Grid de Fotos Carregadas */}
+            {formData.images.length > 0 && (
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 mb-3">
+                {formData.images.map((imgUrl, index) => (
+                  <div key={index} className="relative group border border-slate-200 rounded-xl overflow-hidden aspect-square bg-slate-50">
+                    <img
+                      src={api.getImageUrl(imgUrl)}
+                      alt={`Foto ${index + 1}`}
+                      className="w-full h-full object-cover"
+                    />
+                    {index === 0 && (
+                      <span className="absolute top-1 left-1 bg-indigo-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded">
+                        Principal
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const updated = formData.images.filter((_, i) => i !== index);
+                        setFormData({
+                          ...formData,
+                          images: updated,
+                          imageUrl: updated[0] || ''
+                        });
+                      }}
+                      className="absolute top-1 right-1 p-1 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+                      title="Remover foto"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Botão de Upload Múltiplo */}
+            <label className="flex flex-col items-center justify-center border-2 border-dashed border-slate-200 hover:border-indigo-400 bg-slate-50 hover:bg-indigo-50/20 rounded-xl p-5 cursor-pointer transition-colors">
+              <Upload className="w-6 h-6 text-slate-400 mb-1" />
+              <span className="text-xs font-semibold text-slate-700">
+                {uploadingImage ? 'Enviando foto(s)...' : '+ Adicionar foto(s) por upload'}
+              </span>
+              <span className="text-[10px] text-slate-400 mt-0.5">Selecione uma ou várias fotos (JPG, PNG, WEBP)</span>
+              <input
+                type="file"
+                multiple
+                accept="image/*"
+                disabled={uploadingImage}
+                className="hidden"
+                onChange={async (e) => {
+                  const files = Array.from(e.target.files || []);
+                  if (files.length === 0) return;
+                  try {
+                    setUploadingImage(true);
+                    setFormError('');
+                    const res = await api.uploadMultipleImages(files);
+                    const newImages = [...formData.images, ...res.images];
+                    setFormData((prev) => ({
+                      ...prev,
+                      images: newImages,
+                      imageUrl: newImages[0] || ''
+                    }));
+                  } catch (err: any) {
+                    setFormError(err.message || 'Erro ao fazer upload das imagens');
+                  } finally {
+                    setUploadingImage(false);
+                    e.target.value = '';
+                  }
+                }}
+              />
+            </label>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Descrição do Produto</label>
+            <textarea
+              rows={3}
+              value={formData.description}
+              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+              placeholder="Descreva detalhes, especificações técnicas e garantia..."
+              className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-indigo-500"
+            />
+          </div>
+
+          <div className="flex items-center gap-2 pt-2">
+            <input
+              type="checkbox"
+              id="productActiveCheckbox"
+              checked={formData.active}
+              onChange={(e) => setFormData({ ...formData, active: e.target.checked })}
+              className="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500"
+            />
+            <label htmlFor="productActiveCheckbox" className="text-xs font-semibold text-slate-700 cursor-pointer">
+              Disponível para venda no Catálogo do App
+            </label>
+          </div>
+
+          <div className="mt-6 flex justify-end gap-3 pt-4 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={isSaving}
+              className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition-colors disabled:opacity-50"
+            >
+              {isSaving ? 'Salvando...' : editingProduct ? 'Salvar Alterações' : 'Cadastrar Produto'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Confirmação de Exclusão */}
+      <ConfirmDialog
+        isOpen={Boolean(deletingProduct)}
+        onClose={() => setDeletingProduct(null)}
+        onConfirm={handleDelete}
+        title="Remover Produto"
+        message={`Tem certeza que deseja remover "${deletingProduct?.name}"? Caso já tenha sido vendido, ele será apenas inativado para manter o histórico de vendas.`}
+        isLoading={isDeleting}
+      />
+    </div>
+  );
+};
