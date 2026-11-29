@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// IP da máquina na rede local: 10.138.61.155 (acessível pelo celular físico e emulador)
-export let API_BASE_URL = 'http://10.138.61.155:3333/api';
+// URL padrão de produção (Render) ou IP local
+export let API_BASE_URL = 'https://servih-sistema.onrender.com/api';
 
 export async function setCustomApiUrl(url: string) {
   API_BASE_URL = url;

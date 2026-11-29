@@ -1,4 +1,4 @@
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3333/api';
+const BASE_URL = import.meta.env.VITE_API_URL || 'https://servih-sistema.onrender.com/api';
 
 function getAuthHeaders(): HeadersInit {
   const token = localStorage.getItem('@servih:token');
