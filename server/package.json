@@ -10,12 +10,14 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev --name init",
     "prisma:push": "prisma db push",
-    "seed": "ts-node-dev --transpile-only prisma/seed.ts"
+    "seed": "ts-node-dev --transpile-only prisma/seed.ts",
+    "migrate:cloudinary": "ts-node src/scripts/migrateToCloudinary.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",
     "@types/multer": "^2.3.0",
     "bcryptjs": "^2.4.3",
+    "cloudinary": "^2.11.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
