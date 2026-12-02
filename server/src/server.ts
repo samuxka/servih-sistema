@@ -12,7 +12,7 @@ const port = process.env.PORT || 3333;
 
 app.use(cors({
   origin: '*', // Permite web e mobile
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
 
