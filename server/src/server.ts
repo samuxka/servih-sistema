@@ -26,6 +26,7 @@ app.get('/health', (req, res) => {
   res.json({
     status: 'ok',
     system: 'Servih API (Web & Mobile)',
+    features: { finance: true },
     timestamp: new Date().toISOString()
   });
 });

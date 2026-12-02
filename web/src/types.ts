@@ -82,6 +82,11 @@ export interface Sale {
   items: SaleItem[];
 }
 
+export type FinanceSale = Pick<Sale, 'id' | 'totalAmount' | 'paymentMethod' | 'status' | 'createdAt'> & {
+  saleNumber: number | null;
+  client: Pick<Client, 'name'>;
+};
+
 export interface DashboardStats {
   summary: {
     revenueToday: number;

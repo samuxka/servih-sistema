@@ -6,7 +6,8 @@ import {
   UserCheck, 
   ShoppingCart, 
   LogOut,
-  Layers
+  Layers,
+  Wallet
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -16,7 +17,7 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ currentTab, setCurrentTab }) => {
-  const { user, logout } = useAuth();
+  const { user, logout, isAdmin } = useAuth();
 
   const menuItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -25,6 +26,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, setCurrentTab }) =
     { id: 'clients', label: 'Clientes', icon: UserCheck },
     { id: 'sales', label: 'Vendas & Pedidos', icon: ShoppingCart },
   ];
+
+  if (isAdmin) {
+    menuItems.push({ id: 'finance', label: 'Financeiro', icon: Wallet });
+  }
 
   return (
     <aside className="w-64 bg-slate-900 text-slate-300 flex flex-col shrink-0 h-screen sticky top-0 border-r border-slate-800">

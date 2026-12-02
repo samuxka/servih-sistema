@@ -6,12 +6,13 @@
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
     "build": "npx prisma generate && tsc",
-    "start": "node dist/server.js",
+    "start": "node dist/scripts/migrateFinance.js && node dist/server.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev --name init",
     "prisma:push": "prisma db push",
     "seed": "ts-node-dev --transpile-only prisma/seed.ts",
-    "migrate:cloudinary": "ts-node src/scripts/migrateToCloudinary.ts"
+    "migrate:cloudinary": "ts-node src/scripts/migrateToCloudinary.ts",
+    "migrate:finance": "ts-node src/scripts/migrateFinance.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",

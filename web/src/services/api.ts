@@ -1,3 +1,5 @@
+import type { FinanceSale } from '../types';
+
 const BASE_URL = import.meta.env.VITE_API_URL || 'https://servih-sistema.onrender.com/api';
 
 function getAuthHeaders(): HeadersInit {
@@ -138,6 +140,8 @@ export const api = {
       method: 'PATCH',
     }),
   getDashboardStats: () => request<any>('/sales/dashboard-stats'),
+  getFinanceSales: (startDate: string, endDate: string) =>
+    request<FinanceSale[]>(`/sales/finance${toQueryString({ startDate, endDate })}`),
 
   // Upload de Imagem
   uploadImage: async (file: File) => {

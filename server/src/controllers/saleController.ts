@@ -113,17 +113,23 @@ export const saleController = {
 
           const currentSalesCount = await tx.sale.count();
           const saleNumber = currentSalesCount + 1;
+          const createdAt = new Date();
+          const payment = {
+            totalAmount: calculatedTotal,
+            paymentMethod: paymentMethod || 'PIX',
+            status: 'PENDING_PAYMENT',
+            createdAt
+          };
 
           // Criar venda com seus itens (inicia como PENDING_PAYMENT aguardando confirmação no painel)
           const sale = await tx.sale.create({
             data: {
               saleNumber,
-              totalAmount: calculatedTotal,
-              paymentMethod: paymentMethod || 'PIX',
-              status: 'PENDING_PAYMENT',
+              ...payment,
               notes: notes || null,
               employeeId,
               clientId: finalClientId,
+              financeEntry: { create: payment },
               items: {
                 create: saleItemsToCreate
               }
@@ -248,10 +254,24 @@ export const saleController = {
         return;
       }
 
+      const updatedAt = new Date();
       const updated = await prisma.sale.update({
         where: { id },
         data: {
-          status: 'COMPLETED'
+          status: 'COMPLETED',
+          updatedAt,
+          financeEntry: {
+            upsert: {
+              create: {
+                totalAmount: sale.totalAmount,
+                paymentMethod: sale.paymentMethod,
+                status: 'COMPLETED',
+                createdAt: sale.createdAt,
+                updatedAt
+              },
+              update: { status: 'COMPLETED', updatedAt }
+            }
+          }
         },
         include: {
           employee: { select: { id: true, name: true, email: true, phone: true } },
@@ -268,6 +288,39 @@ export const saleController = {
     } catch (error: any) {
       console.error('Erro ao confirmar pagamento:', error);
       res.status(500).json({ error: error.message || 'Erro ao confirmar pagamento' });
+    }
+  },
+
+  async getFinance(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const start = new Date(String(req.query.startDate ?? ''));
+    const end = new Date(String(req.query.endDate ?? ''));
+
+    if (!(start < end)) {
+      res.status(400).json({ error: 'Selecione um período válido' });
+      return;
+    }
+
+    try {
+      const entries = await prisma.financeEntry.findMany({
+        where: { createdAt: { gte: start, lt: end } },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          saleId: true,
+          createdAt: true,
+          status: true,
+          paymentMethod: true,
+          totalAmount: true,
+          sale: { select: { saleNumber: true, client: { select: { name: true } } } }
+        }
+      });
+      res.json(entries.map(({ saleId, sale, ...payment }) => ({
+        id: saleId,
+        ...sale,
+        ...payment
+      })));
+    } catch (error) {
+      console.error('Erro ao buscar dados financeiros:', error);
+      res.status(500).json({ error: 'Erro ao carregar o financeiro' });
     }
   },
 

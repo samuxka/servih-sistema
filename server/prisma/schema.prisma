@@ -71,6 +71,20 @@ model Sale {
   client        Client     @relation(fields: [clientId], references: [id])
 
   items         SaleItem[]
+  financeEntry  FinanceEntry?
+}
+
+model FinanceEntry {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  saleId        String   @unique @db.ObjectId
+  sale          Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  totalAmount   Float
+  paymentMethod String
+  status        String
+  createdAt     DateTime
+  updatedAt     DateTime @updatedAt
+
+  @@index([createdAt])
 }
 
 model SaleItem {

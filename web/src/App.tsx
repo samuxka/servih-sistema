@@ -8,9 +8,10 @@ import { Employees } from './pages/Employees';
 import { Products } from './pages/Products';
 import { Clients } from './pages/Clients';
 import { Sales } from './pages/Sales';
+import { Finance } from './pages/Finance';
 
 const MainLayout: React.FC = () => {
-  const { user, loading } = useAuth();
+  const { user, loading, isAdmin } = useAuth();
   const [currentTab, setCurrentTab] = useState('dashboard');
 
   if (loading) {
@@ -48,24 +49,30 @@ const MainLayout: React.FC = () => {
     sales: {
       title: 'Monitor de Vendas',
       subtitle: 'Histórico detalhado de vendas registradas pelo time'
+    },
+    finance: {
+      title: 'Financeiro',
+      subtitle: 'Acompanhe os recebimentos e pagamentos pendentes das vendas'
     }
   };
 
-  const currentInfo = tabTitles[currentTab] || { title: 'Servih', subtitle: '' };
+  const activeTab = currentTab === 'finance' && !isAdmin ? 'dashboard' : currentTab;
+  const currentInfo = tabTitles[activeTab] || { title: 'Servih', subtitle: '' };
 
   return (
     <div className="flex min-h-screen bg-slate-50">
-      <Sidebar currentTab={currentTab} setCurrentTab={setCurrentTab} />
+      <Sidebar currentTab={activeTab} setCurrentTab={setCurrentTab} />
 
       <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
         <Navbar title={currentInfo.title} subtitle={currentInfo.subtitle} />
 
         <main className="flex-1 pb-12">
-          {currentTab === 'dashboard' && <Dashboard onNavigateToTab={setCurrentTab} />}
+          {activeTab === 'dashboard' && <Dashboard onNavigateToTab={setCurrentTab} />}
           {currentTab === 'employees' && <Employees />}
           {currentTab === 'products' && <Products />}
           {currentTab === 'clients' && <Clients />}
           {currentTab === 'sales' && <Sales />}
+          {activeTab === 'finance' && <Finance />}
         </main>
       </div>
     </div>
