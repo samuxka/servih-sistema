@@ -2,6 +2,34 @@ import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 
 export const productController = {
+  async listPublic(_req: Request, res: Response): Promise<void> {
+    try {
+      const products = await prisma.product.findMany({
+        where: { active: true },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          category: true,
+          price: true,
+          stock: true,
+          imageUrl: true,
+          images: true
+        }
+      });
+
+      res.json(products.map(({ stock, images, imageUrl, ...product }) => ({
+        ...product,
+        available: stock > 0,
+        imageUrl: imageUrl || images?.[0] || null
+      })));
+    } catch (error) {
+      console.error('Erro ao carregar catálogo público:', error);
+      res.status(500).json({ error: 'Erro ao carregar catálogo público' });
+    }
+  },
+
   async list(req: Request, res: Response): Promise<void> {
     try {
       const { search, category, activeOnly } = req.query;

@@ -4,6 +4,7 @@ import { authMiddleware, requireAdmin } from '../middlewares/auth';
 
 export const productRoutes = Router();
 
+productRoutes.get('/public', productController.listPublic);
 productRoutes.use(authMiddleware);
 
 productRoutes.get('/', productController.list);
