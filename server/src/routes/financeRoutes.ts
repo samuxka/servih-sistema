@@ -13,21 +13,26 @@ function isCalendarDate(value: unknown): value is string {
 }
 
 function transactionData(body: Request['body']) {
-  const { description, direction, amountCents, date, category, taxCents } = body ?? {};
+  const { description, direction, amountCents, date, category, taxCents, taxRateBps } = body ?? {};
   const name = typeof description === 'string' ? description.trim() : '';
   const categoryName = typeof category === 'string' ? category.trim() : '';
   if (!name || name.length > 200 || (direction !== 'INCOME' && direction !== 'EXPENSE')
     || !Number.isInteger(amountCents) || amountCents <= 0 || amountCents > 2_147_483_647
     || (category != null && typeof category !== 'string') || categoryName.length > 60
     || (taxCents != null && (!Number.isInteger(taxCents) || taxCents < 0 || taxCents > 2_147_483_647))
-    || (direction !== 'EXPENSE' && taxCents > 0)
+    || (taxRateBps != null && (!Number.isInteger(taxRateBps) || taxRateBps < 0 || taxRateBps > 2_147_483_647))
+    || (direction !== 'EXPENSE' && (taxCents > 0 || taxRateBps != null))
     || !isCalendarDate(date)) {
     return null;
   }
+  const calculatedTax = taxRateBps == null ? taxCents : Math.round(amountCents * taxRateBps / 10_000);
+  if (calculatedTax > 2_147_483_647) return null;
+
   return {
     description: name, direction, amountCents, date,
     category: category === undefined ? undefined : categoryName || null,
-    taxCents: direction === 'EXPENSE' ? taxCents : null
+    taxCents: direction === 'EXPENSE' ? calculatedTax : null,
+    taxRateBps: direction === 'EXPENSE' ? (taxRateBps ?? null) : null
   };
 }
 
@@ -83,7 +88,7 @@ financeRoutes.get('/categories', async (_req, res) => {
 financeRoutes.post('/', async (req, res) => {
   const data = transactionData(req.body);
   if (!data) {
-    res.status(400).json({ error: 'Confira a descrição, o tipo, o valor e a data' });
+    res.status(400).json({ error: 'Confira a descrição, o tipo, o valor, o imposto e a data' });
     return;
   }
   try {
@@ -96,7 +101,7 @@ financeRoutes.post('/', async (req, res) => {
 financeRoutes.put('/:id', async (req, res) => {
   const data = transactionData(req.body);
   if (!data) {
-    res.status(400).json({ error: 'Confira a descrição, o tipo, o valor e a data' });
+    res.status(400).json({ error: 'Confira a descrição, o tipo, o valor, o imposto e a data' });
     return;
   }
   try {

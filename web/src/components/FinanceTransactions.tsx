@@ -5,14 +5,16 @@ import type { FinanceSale, FinanceTransaction, FinanceTransactionData } from '..
 import { Modal } from './Modal';
 import { ConfirmDialog } from './ConfirmDialog';
 
-type Draft = Omit<FinanceTransactionData, 'amountCents' | 'category' | 'taxCents'> & {
+type Draft = Omit<FinanceTransactionData, 'amountCents' | 'category' | 'taxCents' | 'taxRateBps'> & {
   amount: string;
   tax: string;
+  taxMode: 'fixed' | 'percent';
   category: string;
   id?: string;
 };
 
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 2 });
 const input = 'rounded-lg border border-slate-300 px-3 py-2 text-sm';
 const primary = 'rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50';
 const calendar = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' });
@@ -69,6 +71,7 @@ export function FinanceTransactions({ period, rows, sales, loadError, onChanged 
       status: 'MANUAL' as const,
       amount: row.direction === 'INCOME' ? row.amountCents / 100 : -(row.amountCents + (row.taxCents ?? 0)) / 100,
       tax: row.direction === 'EXPENSE' ? (row.taxCents ?? 0) : 0,
+      taxRateBps: row.taxRateBps,
       manual: row,
     })),
     ...(sales ?? []).map((sale) => ({
@@ -80,6 +83,7 @@ export function FinanceTransactions({ period, rows, sales, loadError, onChanged 
       status: sale.status,
       amount: sale.totalAmount,
       tax: 0,
+      taxRateBps: null,
       manual: null,
     })),
   ];
@@ -90,6 +94,10 @@ export function FinanceTransactions({ period, rows, sales, loadError, onChanged 
   ).sort((a, b) => b.date.getTime() - a.date.getTime());
   const categoryChoices = new Map(usedCategories.map((name) => [name.toLocaleLowerCase('pt-BR'), name]));
   if (draft?.category && !newCategory) categoryChoices.set(draft.category.toLocaleLowerCase('pt-BR'), draft.category);
+  const baseCents = Math.round(Number(draft?.amount || 0) * 100);
+  const taxInput = draft?.direction === 'EXPENSE' && draft.tax !== '' ? Math.round(Number(draft.tax) * 100) : null;
+  const taxRateBps = draft?.taxMode === 'percent' ? taxInput : null;
+  const calculatedTax = taxRateBps === null ? (taxInput ?? 0) : Math.round(baseCents * taxRateBps / 10_000);
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -99,8 +107,9 @@ export function FinanceTransactions({ period, rows, sales, loadError, onChanged 
       category: draft.category.trim(),
       direction: draft.direction,
       date: draft.date,
-      taxCents: draft.direction === 'EXPENSE' && draft.tax ? Math.round(Number(draft.tax) * 100) : null,
-      amountCents: Math.round(Number(draft.amount) * 100)
+      taxCents: draft.taxMode === 'fixed' ? taxInput : null,
+      taxRateBps,
+      amountCents: baseCents,
     };
     setBusy(true);
     setActionError('');
@@ -155,7 +164,7 @@ export function FinanceTransactions({ period, rows, sales, loadError, onChanged 
         <button type="button" className={primary + ' inline-flex items-center gap-2'} onClick={() => {
           setActionError('');
           setNewCategory(false);
-          setDraft({ description: '', category: '', direction: 'INCOME', amount: '', tax: '', date: period.end });
+          setDraft({ description: '', category: '', direction: 'INCOME', amount: '', tax: '', taxMode: 'fixed', date: period.end });
         }}>
           <Plus className="h-4 w-4" aria-hidden="true" />
           Novo lançamento
@@ -190,7 +199,12 @@ export function FinanceTransactions({ period, rows, sales, loadError, onChanged 
                   <td className="px-5 py-3">{statusLabels[row.status]}</td>
                   <td className="px-5 py-3 text-right whitespace-nowrap tabular-nums">
                     {money.format(row.amount)}
-                    {row.tax > 0 && <span className="block text-xs text-slate-500">Inclui {money.format(row.tax / 100)} de imposto</span>}
+                    {row.tax > 0 && (
+                      <span className="block text-xs text-slate-500">
+                        Inclui {money.format(row.tax / 100)} de imposto
+                        {row.taxRateBps != null && ` (${percent.format(row.taxRateBps / 10_000)})`}
+                      </span>
+                    )}
                   </td>
                   <td className="px-5 py-3 text-right whitespace-nowrap">
                     {row.manual ? (
@@ -204,7 +218,10 @@ export function FinanceTransactions({ period, rows, sales, loadError, onChanged 
                             ...entry,
                             category: entry.category ?? '',
                             amount: (entry.amountCents / 100).toFixed(2),
-                            tax: entry.taxCents ? (entry.taxCents / 100).toFixed(2) : '',
+                            tax: entry.taxRateBps != null
+                              ? (entry.taxRateBps / 100).toFixed(2)
+                              : entry.taxCents ? (entry.taxCents / 100).toFixed(2) : '',
+                            taxMode: entry.taxRateBps != null ? 'percent' : 'fixed',
                           });
                         }}>Editar</button>
                         <button type="button" className="font-semibold text-red-700" onClick={() => {
@@ -268,11 +285,27 @@ export function FinanceTransactions({ period, rows, sales, loadError, onChanged 
               </label>
             </div>
             {draft.direction === 'EXPENSE' && (
-              <label className="grid gap-1 text-sm font-medium">
-                Imposto adicional (R$)
-                <input type="number" step="0.01" min="0" max="21474836.47" className={input}
-                  value={draft.tax} onChange={(event) => setDraft({ ...draft, tax: event.target.value })} />
-              </label>
+              <fieldset className="space-y-3 rounded-lg border border-slate-200 p-3">
+                <legend className="px-1 text-sm font-medium">Imposto adicional</legend>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="grid gap-1 text-sm font-medium">
+                    Forma de cálculo
+                    <select className={input} value={draft.taxMode}
+                      onChange={(event) => setDraft({ ...draft, taxMode: event.target.value === 'percent' ? 'percent' : 'fixed', tax: '' })}>
+                      <option value="fixed">Valor fixo</option>
+                      <option value="percent">Porcentagem</option>
+                    </select>
+                  </label>
+                  <label className="grid gap-1 text-sm font-medium">
+                    {draft.taxMode === 'percent' ? 'Alíquota (%)' : 'Valor do imposto (R$)'}
+                    <input type="number" step="0.01" min="0" max="21474836.47" className={input}
+                      value={draft.tax} onChange={(event) => setDraft({ ...draft, tax: event.target.value })} />
+                  </label>
+                </div>
+                <p aria-live="polite" className="text-sm text-slate-700">
+                  Imposto {money.format(calculatedTax / 100)} · <strong>Total da saída {money.format((baseCents + calculatedTax) / 100)}</strong>
+                </p>
+              </fieldset>
             )}
             <label className="grid gap-1 text-sm font-medium">
               Data

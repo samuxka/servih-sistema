@@ -94,6 +94,7 @@ model FinanceTransaction {
   direction   String
   amountCents Int
   taxCents    Int?
+  taxRateBps  Int?
   date        String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt

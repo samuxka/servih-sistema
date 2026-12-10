@@ -88,6 +88,7 @@ export interface FinanceTransactionData {
   direction: 'INCOME' | 'EXPENSE';
   amountCents: number;
   taxCents?: number | null;
+  taxRateBps?: number | null;
   date: string;
 }
 
