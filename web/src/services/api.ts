@@ -1,4 +1,4 @@
-import type { FinanceSale, FinanceTransaction, FinanceTransactionData } from '../types';
+import type { CardFeeSettings, FinanceSale, FinanceTransaction, FinanceTransactionData } from '../types';
 
 const BASE_URL = import.meta.env.VITE_API_URL || 'https://servih-sistema.onrender.com/api';
 
@@ -145,6 +145,9 @@ export const api = {
   getFinanceTransactions: (start: string, end: string) =>
     request<FinanceTransaction[]>(`/finance/transactions${toQueryString({ start, end })}`),
   getFinanceCategories: () => request<string[]>('/finance/transactions/categories'),
+  getCardFee: () => request<CardFeeSettings>('/finance/card-fee'),
+  updateCardFee: (settings: CardFeeSettings) =>
+    request<CardFeeSettings>('/finance/card-fee', { method: 'PUT', body: JSON.stringify(settings) }),
   createFinanceTransaction: (data: FinanceTransactionData) =>
     request<FinanceTransaction>('/finance/transactions', { method: 'POST', body: JSON.stringify(data) }),
   updateFinanceTransaction: (id: string, data: FinanceTransactionData) =>

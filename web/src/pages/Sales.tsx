@@ -257,6 +257,9 @@ export const Sales: React.FC = () => {
               <div className="text-right">
                 <p className="text-xs text-slate-500">Valor Total da Venda</p>
                 <p className="font-black text-emerald-600 text-lg">{formatCurrency(selectedSale.totalAmount)}</p>
+                {!!selectedSale.cardFeeCents && (
+                  <p className="text-xs text-slate-500">Inclui {formatCurrency(selectedSale.cardFeeCents / 100)} de taxa de cartão</p>
+                )}
               </div>
             </div>
 

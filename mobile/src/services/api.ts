@@ -7,6 +7,12 @@ export class SessionExpiredError extends Error {
   }
 }
 
+export class RequestError extends Error {
+  constructor(message: string, public readonly status: number) {
+    super(message);
+  }
+}
+
 let onUnauthorized: ((token: string) => Promise<void>) | undefined;
 
 export function subscribeToUnauthorized(handler: (token: string) => Promise<void>) {
@@ -67,7 +73,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}, authentic
       const err = await response.json();
       if (err.error) errorMsg = err.error;
     } catch {}
-    throw new Error(errorMsg);
+    throw new RequestError(errorMsg, response.status);
   }
 
   if (response.status === 204) return {} as T;
@@ -108,11 +114,15 @@ export const mobileApi = {
     }),
 
   // Vendas
+  getCardFee: (signal?: AbortSignal) =>
+    request<{ mode: 'NONE' | 'FIXED' | 'PERCENT'; value: number }>('/finance/card-fee', { signal }),
+
   createSale: (saleData: {
     clientId?: string;
     newClient?: { name: string; phone?: string; document?: string; address?: string };
     items: { productId: string; quantity: number }[];
     paymentMethod: string;
+    expectedTotalCents?: number;
     notes?: string;
   }) =>
     request<any>('/sales', {

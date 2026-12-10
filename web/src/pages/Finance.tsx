@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { CircleCheck, Clock, Landmark, RefreshCw, Wallet } from 'lucide-react';
 import { StatCard } from '../components/StatCard';
 import { FinanceTransactions } from '../components/FinanceTransactions';
+import { CardFeeSettingsForm } from '../components/CardFeeSettingsForm';
 import { api } from '../services/api';
 import type { FinanceSale, FinanceTransaction } from '../types';
 
@@ -23,6 +24,25 @@ function currentPeriod() {
 }
 
 export function Finance() {
+  const [tab, setTab] = useState<'transactions' | 'settings'>('transactions');
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6 lg:space-y-6 lg:p-8">
+      <nav aria-label="Seções do Financeiro" className="flex flex-wrap gap-2 border-b border-slate-200">
+        {([{ id: 'transactions', label: 'Movimentações' }, { id: 'settings', label: 'Configurações' }] as const).map(({ id, label }) => (
+          <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}
+            className={`border-b-2 px-3 py-3 text-sm font-semibold ${tab === id ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-600 hover:text-slate-900'}`}>
+            {label}
+          </button>
+        ))}
+      </nav>
+      <div hidden={tab !== 'transactions'}><FinanceOverview /></div>
+      {tab === 'settings' && <CardFeeSettingsForm />}
+    </div>
+  );
+}
+
+function FinanceOverview() {
   const [period, setPeriod] = useState(currentPeriod);
   const [query, setQuery] = useState(period);
   const [sales, setSales] = useState<FinanceSale[] | null>(null);
@@ -84,7 +104,7 @@ export function Finance() {
   const buttonClass = 'inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold';
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6 lg:space-y-6 lg:p-8">
+    <div className="space-y-5 lg:space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard title="Caixa do período" value={cash} subtitle="Recebimentos e entradas menos saídas" icon={Landmark} color="indigo" />
         <StatCard title="Total em vendas" value={sales ? currency.format((received + pending) / 100) : '—'} icon={Wallet} color="blue" />

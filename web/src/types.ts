@@ -60,6 +60,7 @@ export interface Sale {
   id: string;
   saleNumber: number;
   totalAmount: number;
+  cardFeeCents?: number | null;
   paymentMethod: string;
   status: 'PENDING_PAYMENT' | 'COMPLETED' | 'CANCELLED';
   notes?: string | null;
@@ -80,6 +81,11 @@ export interface Sale {
     email?: string | null;
   };
   items: SaleItem[];
+}
+
+export interface CardFeeSettings {
+  mode: 'NONE' | 'FIXED' | 'PERCENT';
+  value: number;
 }
 
 export interface FinanceTransactionData {

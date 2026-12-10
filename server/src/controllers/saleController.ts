@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { AuthenticatedRequest } from '../middlewares/auth';
+import { calculateCardFee, getCardFee, isCardPayment } from '../lib/financeSettings';
 
 export const saleController = {
   // Criar nova venda (usado pelo App Mobile e Web)
@@ -17,6 +18,7 @@ export const saleController = {
         newClient, // Opcional: { name, phone, email, document }
         items,     // [{ productId, quantity }]
         paymentMethod,
+        expectedTotalCents,
         notes
       } = req.body;
 
@@ -74,7 +76,17 @@ export const saleController = {
           subtotal
         });
       }
-      calculatedTotal = Number(calculatedTotal.toFixed(2));
+      const subtotalCents = Math.round(calculatedTotal * 100);
+      const cardFeeCents = isCardPayment(paymentMethod) ? calculateCardFee(subtotalCents, await getCardFee()) : 0;
+      const totalCents = subtotalCents + cardFeeCents;
+      if (cardFeeCents > 2_147_483_647) {
+        res.status(400).json({ error: 'A taxa de cartão excede o valor permitido' });
+        return;
+      }
+      if (isCardPayment(paymentMethod) && expectedTotalCents !== undefined && expectedTotalCents !== totalCents) {
+        res.status(409).json({ error: 'O total no cartão mudou. Confira o novo valor e confirme novamente.' });
+        return;
+      }
 
       // 3. Transação atômica rápida com timeout estendido para conexões remotas (ex: MongoDB Atlas)
       const result = await prisma.$transaction(
@@ -115,7 +127,7 @@ export const saleController = {
           const saleNumber = currentSalesCount + 1;
           const createdAt = new Date();
           const payment = {
-            totalAmount: calculatedTotal,
+            totalAmount: totalCents / 100,
             paymentMethod: paymentMethod || 'PIX',
             status: 'PENDING_PAYMENT',
             createdAt
@@ -126,6 +138,7 @@ export const saleController = {
             data: {
               saleNumber,
               ...payment,
+              cardFeeCents,
               notes: notes || null,
               employeeId,
               clientId: finalClientId,

@@ -58,6 +58,7 @@ model Sale {
   id            String     @id @default(auto()) @map("_id") @db.ObjectId
   saleNumber    Int?
   totalAmount   Float
+  cardFeeCents  Int?
   paymentMethod String     @default("PIX") // PIX, DINHEIRO, CARTAO_CREDITO, CARTAO_DEBITO
   status        String     @default("PENDING_PAYMENT") // PENDING_PAYMENT, COMPLETED, CANCELLED
   notes         String?
@@ -100,6 +101,12 @@ model FinanceTransaction {
   updatedAt   DateTime @updatedAt
 
   @@index([date, createdAt])
+}
+
+model FinanceSettings {
+  id           String @id @map("_id") @db.ObjectId
+  cardFeeMode  String
+  cardFeeValue Int
 }
 
 model SaleItem {

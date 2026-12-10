@@ -14,7 +14,7 @@ import {
   StatusBar
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { mobileApi, SessionExpiredError } from '../services/api';
+import { mobileApi, RequestError, SessionExpiredError } from '../services/api';
 import { Client, Product, CartItem } from '../types';
 
 interface SaleScreenProps {
@@ -47,6 +47,23 @@ export const SaleScreen: React.FC<SaleScreenProps> = ({ route, navigation }) => 
   // Pagamento e Observação
   const [paymentMethod, setPaymentMethod] = useState<'PIX' | 'DINHEIRO' | 'CARTAO_CREDITO' | 'CARTAO_DEBITO'>('PIX');
   const [notes, setNotes] = useState('');
+  const [cardFee, setCardFee] = useState<Awaited<ReturnType<typeof mobileApi.getCardFee>> | null>(null);
+  const [cardFeeError, setCardFeeError] = useState(false);
+  const [feeAttempt, setFeeAttempt] = useState(0);
+  const cardPayment = paymentMethod === 'CARTAO_CREDITO' || paymentMethod === 'CARTAO_DEBITO';
+
+  useEffect(() => {
+    if (!cardPayment) return;
+    const controller = new AbortController();
+    setCardFee(null);
+    setCardFeeError(false);
+    mobileApi.getCardFee(controller.signal).then((fee) => {
+      if (!controller.signal.aborted) setCardFee(fee);
+    }).catch((error: unknown) => {
+      if (!controller.signal.aborted && !(error instanceof SessionExpiredError)) setCardFeeError(true);
+    });
+    return () => controller.abort();
+  }, [cardPayment, feeAttempt]);
 
   // Estado de envio
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -126,12 +143,19 @@ export const SaleScreen: React.FC<SaleScreenProps> = ({ route, navigation }) => 
     setCart(cart.filter((i) => i.product.id !== productId));
   };
 
-  const calculateTotal = () => {
-    return cart.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
-  };
+  const subtotalCents = cart.reduce((sum, item) =>
+    sum + Math.round(Number((item.product.price * item.quantity).toFixed(2)) * 100), 0);
+  let feeCents = 0;
+  if (cardPayment && cart.length > 0) {
+    if (cardFee?.mode === 'FIXED') feeCents = cardFee.value;
+    if (cardFee?.mode === 'PERCENT') feeCents = Math.round(subtotalCents * cardFee.value / 10_000);
+  }
+  const totalCents = subtotalCents + feeCents;
+  const waitingForFee = cardPayment && !cardFee;
 
   // REGISTRAR VENDA (ENVIO AO BANCO DE DADOS)
   const handleRegisterSale = async () => {
+    if (isSubmitting || waitingForFee) return;
     // Validação de Cliente
     if (clientMode === 'existing' && !selectedClient) {
       Alert.alert('Atenção', 'Selecione um cliente para a venda');
@@ -157,6 +181,7 @@ export const SaleScreen: React.FC<SaleScreenProps> = ({ route, navigation }) => 
           quantity: i.quantity,
         })),
         paymentMethod,
+        expectedTotalCents: cardPayment ? totalCents : undefined,
         notes: notes || undefined,
       };
 
@@ -178,6 +203,18 @@ export const SaleScreen: React.FC<SaleScreenProps> = ({ route, navigation }) => 
       setSuccessSale(response);
     } catch (err: any) {
       if (err instanceof SessionExpiredError) return;
+      if (err instanceof RequestError && err.status === 409) {
+        setCardFee(null);
+        setFeeAttempt((attempt) => attempt + 1);
+        try {
+          const products: Product[] = await mobileApi.getProducts();
+          setAllProducts(products);
+          const updates = new Map(products.map((product) => [product.id, product]));
+          setCart((items) => items.map((item) => ({ ...item, product: updates.get(item.product.id) ?? item.product })));
+        } catch (refreshError) {
+          if (refreshError instanceof SessionExpiredError) return;
+        }
+      }
       Alert.alert('Erro ao Registrar', err.message || 'Falha ao registrar venda');
     } finally {
       setIsSubmitting(false);
@@ -193,6 +230,7 @@ export const SaleScreen: React.FC<SaleScreenProps> = ({ route, navigation }) => 
     setNewClientDoc('');
     setNewClientAddress('');
     setNotes('');
+    setPaymentMethod('PIX');
     loadClientsAndProducts();
   };
 
@@ -477,14 +515,24 @@ export const SaleScreen: React.FC<SaleScreenProps> = ({ route, navigation }) => 
               <Text style={styles.totalLabel}>TOTAL A PAGAR</Text>
               <Text style={styles.totalItemsCount}>{cart.length} itens no pedido</Text>
             </View>
-            <Text style={styles.totalAmount}>{formatCurrency(calculateTotal())}</Text>
+            <Text style={styles.totalAmount}>{waitingForFee ? '—' : formatCurrency(totalCents / 100)}</Text>
           </View>
+          {feeCents > 0 && <Text style={styles.totalItemsCount}>Inclui {formatCurrency(feeCents / 100)} de taxa de cartão</Text>}
+          {waitingForFee && (
+            cardFeeError ? (
+              <TouchableOpacity onPress={() => setFeeAttempt((attempt) => attempt + 1)}>
+                <Text style={[styles.totalItemsCount, { textDecorationLine: 'underline' }]}>
+                  Não foi possível consultar a taxa. Tentar novamente
+                </Text>
+              </TouchableOpacity>
+            ) : <Text style={styles.totalItemsCount}>Consultando taxa de cartão…</Text>
+          )}
 
           {/* BOTÃO REGISTRAR VENDA */}
           <TouchableOpacity
-            style={[styles.registerButton, isSubmitting && styles.registerButtonDisabled]}
+            style={[styles.registerButton, (isSubmitting || waitingForFee) && styles.registerButtonDisabled]}
             onPress={handleRegisterSale}
-            disabled={isSubmitting}
+            disabled={isSubmitting || waitingForFee}
             activeOpacity={0.85}
           >
             {isSubmitting ? (
