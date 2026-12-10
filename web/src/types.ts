@@ -84,6 +84,7 @@ export interface Sale {
 
 export interface FinanceTransactionData {
   description: string;
+  category?: string | null;
   direction: 'INCOME' | 'EXPENSE';
   amountCents: number;
   date: string;

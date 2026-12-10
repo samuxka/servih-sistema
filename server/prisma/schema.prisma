@@ -90,6 +90,7 @@ model FinanceEntry {
 model FinanceTransaction {
   id          String   @id @default(auto()) @map("_id") @db.ObjectId
   description String
+  category    String?
   direction   String
   amountCents Int
   date        String

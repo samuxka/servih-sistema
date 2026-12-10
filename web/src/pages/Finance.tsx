@@ -1,29 +1,17 @@
 import { useEffect, useState } from 'react';
-import { CircleCheck, Clock, RefreshCw, Wallet } from 'lucide-react';
+import { CircleCheck, Clock, Landmark, RefreshCw, Wallet } from 'lucide-react';
 import { StatCard } from '../components/StatCard';
 import { FinanceTransactions } from '../components/FinanceTransactions';
 import { api } from '../services/api';
-import type { FinanceSale } from '../types';
+import type { FinanceSale, FinanceTransaction } from '../types';
 
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' });
 const paymentLabels: Record<string, string> = {
   PIX: 'Pix',
   DINHEIRO: 'Dinheiro',
   CARTAO_CREDITO: 'Cartão de crédito',
   CARTAO_DEBITO: 'Cartão de débito',
 };
-const statusLabels: Record<FinanceSale['status'], string> = {
-  COMPLETED: 'Recebido',
-  PENDING_PAYMENT: 'Pendente',
-  CANCELLED: 'Cancelado',
-};
-const statusClasses: Record<FinanceSale['status'], string> = {
-  COMPLETED: 'bg-emerald-50 text-emerald-700',
-  PENDING_PAYMENT: 'bg-amber-50 text-amber-800',
-  CANCELLED: 'bg-slate-100 text-slate-600',
-};
-
 function currentPeriod() {
   const today = new Date();
   const end = [
@@ -39,7 +27,9 @@ export function Finance() {
   const [query, setQuery] = useState(period);
   const [sales, setSales] = useState<FinanceSale[] | null>(null);
   const [error, setError] = useState('');
-  const [status, setStatus] = useState<FinanceSale['status'] | ''>('');
+  const [transactions, setTransactions] = useState<FinanceTransaction[] | null>(null);
+  const [transactionError, setTransactionError] = useState('');
+  const [transactionRevision, setTransactionRevision] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -56,6 +46,16 @@ export function Finance() {
 
     return () => { active = false; };
   }, [query]);
+
+  useEffect(() => {
+    let active = true;
+    setTransactions(null);
+    setTransactionError('');
+    api.getFinanceTransactions(query.start, query.end)
+      .then((data) => { if (active) setTransactions(data); })
+      .catch(() => { if (active) setTransactionError('Não foi possível carregar os lançamentos.'); });
+    return () => { active = false; };
+  }, [query, transactionRevision]);
 
   const refresh = (nextPeriod: typeof period) => {
     setSales(null);
@@ -76,12 +76,22 @@ export function Finance() {
     }
   }
 
-  const visibleSales = sales?.filter((sale) => !status || sale.status === status);
+  const manualNet = (transactions ?? []).reduce((total, entry) =>
+    total + (entry.direction === 'INCOME' ? entry.amountCents : -entry.amountCents), 0);
+  const cash = sales && transactions ? currency.format((received + manualNet) / 100) : '—';
+
   const inputClass = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700';
   const buttonClass = 'inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold';
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-8">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard title="Caixa do período" value={cash} subtitle="Recebimentos e entradas menos saídas" icon={Landmark} color="indigo" />
+        <StatCard title="Total em vendas" value={sales ? currency.format((received + pending) / 100) : '—'} icon={Wallet} color="blue" />
+        <StatCard title="Vendas recebidas" value={sales ? currency.format(received / 100) : '—'} icon={CircleCheck} color="emerald" />
+        <StatCard title="A receber" value={sales ? currency.format(pending / 100) : '—'} icon={Clock} color="amber" />
+      </div>
+
       <form
         className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4"
         onSubmit={(event) => {
@@ -108,80 +118,31 @@ export function Finance() {
         </button>
       </form>
 
-      <FinanceTransactions period={query} />
+      <FinanceTransactions
+        period={query}
+        rows={transactions}
+        sales={sales}
+        loadError={transactionError}
+        onChanged={() => setTransactionRevision((value) => value + 1)}
+      />
       {error && <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-800">{error}</p>}
       {!sales && !error && <p role="status" className="p-4 text-sm text-slate-600">Carregando dados financeiros…</p>}
       {sales && (
-        <>
-          <div className="grid gap-4 lg:grid-cols-3">
-            <StatCard title="Total em vendas" value={currency.format((received + pending) / 100)} icon={Wallet} />
-            <StatCard title="Recebido" value={currency.format(received / 100)} icon={CircleCheck} color="emerald" />
-            <StatCard title="A receber" value={currency.format(pending / 100)} icon={Clock} color="amber" />
-          </div>
-
-          <section className="rounded-xl border border-slate-200 bg-white p-5">
-            <h2 className="font-bold text-slate-900">Recebido por forma de pagamento</h2>
-            {receivedByMethod.size === 0 ? (
-              <p className="mt-3 text-sm text-slate-600">Nenhum pagamento confirmado para os pedidos do período.</p>
-            ) : (
-              <dl className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {[...receivedByMethod].sort((a, b) => b[1] - a[1]).map(([method, cents]) => (
-                  <div key={method} className="rounded-lg bg-slate-50 p-3">
-                    <dt className="text-xs font-medium text-slate-600">{paymentLabels[method] ?? method}</dt>
-                    <dd className="mt-1 font-bold text-slate-900">{currency.format(cents / 100)}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-          </section>
-
-          <section className="rounded-xl border border-slate-200 bg-white">
-            <div className="flex flex-wrap items-center justify-between gap-3 p-5">
-              <h2 className="font-bold text-slate-900">Pagamentos dos pedidos</h2>
-              <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
-                Situação
-                <select className={inputClass} value={status} onChange={(event) => setStatus(event.target.value as typeof status)}>
-                  <option value="">Todas</option>
-                  {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </select>
-              </label>
-            </div>
-            {visibleSales?.length ? (
-              <div className="overflow-x-auto">
-                <table className="w-full whitespace-nowrap text-left text-sm">
-                  <thead className="bg-slate-50 text-xs font-semibold text-slate-600">
-                    <tr>
-                      <th scope="col" className="px-5 py-3">Pedido</th>
-                      <th scope="col" className="px-5 py-3">Data do pedido</th>
-                      <th scope="col" className="px-5 py-3">Cliente</th>
-                      <th scope="col" className="px-5 py-3">Pagamento</th>
-                      <th scope="col" className="px-5 py-3">Situação</th>
-                      <th scope="col" className="px-5 py-3 text-right">Valor</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 text-slate-700">
-                    {visibleSales.map((sale) => (
-                      <tr key={sale.id}>
-                        <td className="px-5 py-3 font-semibold">{sale.saleNumber == null ? '—' : '#' + sale.saleNumber}</td>
-                        <td className="px-5 py-3">{dateFormat.format(new Date(sale.createdAt))}</td>
-                        <td className="px-5 py-3">{sale.client.name}</td>
-                        <td className="px-5 py-3">{paymentLabels[sale.paymentMethod] ?? sale.paymentMethod}</td>
-                        <td className="px-5 py-3">
-                          <span className={'rounded-full px-2.5 py-1 text-xs font-semibold ' + statusClasses[sale.status]}>
-                            {statusLabels[sale.status]}
-                          </span>
-                        </td>
-                        <td className="px-5 py-3 text-right font-semibold tabular-nums">{currency.format(sale.totalAmount)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p className="px-5 pb-5 text-sm text-slate-600">Nenhum pedido encontrado com os filtros selecionados.</p>
-            )}
-          </section>
-        </>
+        <section className="rounded-xl border border-slate-200 bg-white p-5">
+          <h2 className="font-bold text-slate-900">Recebido por forma de pagamento</h2>
+          {receivedByMethod.size === 0 ? (
+            <p className="mt-3 text-sm text-slate-600">Nenhum pagamento confirmado para os pedidos do período.</p>
+          ) : (
+            <dl className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {[...receivedByMethod].sort((a, b) => b[1] - a[1]).map(([method, cents]) => (
+                <div key={method} className="rounded-lg bg-slate-50 p-3">
+                  <dt className="text-xs font-medium text-slate-600">{paymentLabels[method] ?? method}</dt>
+                  <dd className="mt-1 font-bold text-slate-900">{currency.format(cents / 100)}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </section>
       )}
     </div>
   );

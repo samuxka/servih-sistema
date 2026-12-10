@@ -13,14 +13,19 @@ function isCalendarDate(value: unknown): value is string {
 }
 
 function transactionData(body: Request['body']) {
-  const { description, direction, amountCents, date } = body ?? {};
+  const { description, direction, amountCents, date, category } = body ?? {};
   const name = typeof description === 'string' ? description.trim() : '';
+  const categoryName = typeof category === 'string' ? category.trim() : '';
   if (!name || name.length > 200 || (direction !== 'INCOME' && direction !== 'EXPENSE')
     || !Number.isInteger(amountCents) || amountCents <= 0 || amountCents > 2_147_483_647
+    || (category != null && typeof category !== 'string') || categoryName.length > 60
     || !isCalendarDate(date)) {
     return null;
   }
-  return { description: name, direction, amountCents, date };
+  return {
+    description: name, direction, amountCents, date,
+    category: category === undefined ? undefined : categoryName || null
+  };
 }
 
 function handleError(res: Response, error: unknown) {
