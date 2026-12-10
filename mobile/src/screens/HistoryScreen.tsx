@@ -6,11 +6,11 @@ import {
   FlatList,
   TouchableOpacity,
   ActivityIndicator,
-  SafeAreaView,
   Platform,
   StatusBar
 } from 'react-native';
-import { mobileApi } from '../services/api';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { mobileApi, SessionExpiredError } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { Sale } from '../types';
 
@@ -29,6 +29,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ navigation }) => {
       const data = await mobileApi.getMySales(user?.id);
       setSales(data);
     } catch (err) {
+      if (err instanceof SessionExpiredError) return;
       console.error('Erro ao carregar histórico:', err);
     } finally {
       setLoading(false);

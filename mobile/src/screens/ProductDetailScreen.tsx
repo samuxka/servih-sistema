@@ -7,10 +7,10 @@ import {
   Image,
   TouchableOpacity,
   Dimensions,
-  SafeAreaView,
   Platform,
   StatusBar
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { mobileApi } from '../services/api';
 import { Product } from '../types';
 

@@ -11,11 +11,13 @@ import {
   ScrollView,
   Alert
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { API_BASE_URL, setCustomApiUrl } from '../services/api';
 
 export const LoginScreen: React.FC = () => {
-  const { login } = useAuth();
+  const { login, sessionMessage } = useAuth();
+  const insets = useSafeAreaInsets();
   const [email, setEmail] = useState('carlos@servih.com');
   const [password, setPassword] = useState('123456');
   const [loading, setLoading] = useState(false);
@@ -53,7 +55,12 @@ export const LoginScreen: React.FC = () => {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={styles.container}
+      style={[styles.container, {
+        paddingTop: insets.top,
+        paddingBottom: insets.bottom,
+        paddingLeft: insets.left,
+        paddingRight: insets.right
+      }]}
     >
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         {/* Header Decorativo */}
@@ -70,9 +77,9 @@ export const LoginScreen: React.FC = () => {
           <Text style={styles.cardTitle}>Entrar na Conta</Text>
           <Text style={styles.cardSubtitle}>Digite seu e-mail e senha de vendedor</Text>
 
-          {error ? (
+          {error || sessionMessage ? (
             <View style={styles.errorBox}>
-              <Text style={styles.errorText}>{error}</Text>
+              <Text style={styles.errorText}>{error || sessionMessage}</Text>
             </View>
           ) : null}
 

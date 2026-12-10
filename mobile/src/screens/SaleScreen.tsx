@@ -10,11 +10,11 @@ import {
   Alert,
   Modal,
   FlatList,
-  SafeAreaView,
   Platform,
   StatusBar
 } from 'react-native';
-import { mobileApi } from '../services/api';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { mobileApi, SessionExpiredError } from '../services/api';
 import { Client, Product, CartItem } from '../types';
 
 interface SaleScreenProps {
@@ -73,6 +73,7 @@ export const SaleScreen: React.FC<SaleScreenProps> = ({ route, navigation }) => 
       setExistingClients(clientsData);
       setAllProducts(prodsData);
     } catch (err) {
+      if (err instanceof SessionExpiredError) return;
       console.error('Erro ao carregar dados iniciais:', err);
     }
   };
@@ -176,6 +177,7 @@ export const SaleScreen: React.FC<SaleScreenProps> = ({ route, navigation }) => 
       // Exibe sucesso
       setSuccessSale(response);
     } catch (err: any) {
+      if (err instanceof SessionExpiredError) return;
       Alert.alert('Erro ao Registrar', err.message || 'Falha ao registrar venda');
     } finally {
       setIsSubmitting(false);

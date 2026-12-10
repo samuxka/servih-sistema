@@ -8,11 +8,11 @@ import {
   TouchableOpacity,
   Image,
   ActivityIndicator,
-  SafeAreaView,
   Platform,
   StatusBar
 } from 'react-native';
-import { mobileApi } from '../services/api';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { mobileApi, SessionExpiredError } from '../services/api';
 import { Product } from '../types';
 
 interface CatalogScreenProps {
@@ -36,6 +36,7 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ navigation }) => {
       setProducts(prods);
       setCategories(['Todas', ...cats]);
     } catch (err) {
+      if (err instanceof SessionExpiredError) return;
       console.error('Erro ao carregar catálogo:', err);
     } finally {
       setLoading(false);

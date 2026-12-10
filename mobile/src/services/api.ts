@@ -1,4 +1,27 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { User } from '../types';
+
+export class SessionExpiredError extends Error {
+  constructor() {
+    super('Sua sessão expirou. Entre novamente para continuar.');
+  }
+}
+
+let onUnauthorized: ((token: string) => Promise<void>) | undefined;
+
+export function subscribeToUnauthorized(handler: (token: string) => Promise<void>) {
+  onUnauthorized = handler;
+  return () => {
+    if (onUnauthorized === handler) onUnauthorized = undefined;
+  };
+}
+
+async function checkSession(response: Response, token: string | null) {
+  if (response.status === 401 && token) {
+    await onUnauthorized?.(token);
+    throw new SessionExpiredError();
+  }
+}
 
 // URL padrão de produção (Render) ou IP local
 export let API_BASE_URL = 'https://servih-sistema.onrender.com/api';
@@ -18,19 +41,14 @@ export async function loadSavedApiUrl() {
   return API_BASE_URL;
 }
 
-async function getHeaders(): Promise<HeadersInit> {
-  const token = await AsyncStorage.getItem('@servih:token');
-  const headers: HeadersInit = {
+async function request<T>(endpoint: string, options: RequestInit = {}, authenticated = true): Promise<T> {
+  const token = authenticated ? await AsyncStorage.getItem('@servih:token') : null;
+  const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
-  return headers;
-}
-
-async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-  const headers = await getHeaders();
   const url = `${API_BASE_URL}${endpoint}`;
 
   const response = await fetch(url, {
@@ -40,6 +58,8 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
       ...(options.headers || {}),
     },
   });
+
+  await checkSession(response, token);
 
   if (!response.ok) {
     let errorMsg = `Erro ${response.status}`;
@@ -57,10 +77,12 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 export const mobileApi = {
   // Login
   login: (email: string, password: string) =>
-    request<{ token: string; user: any }>('/auth/login', {
+    request<{ token: string; user: User }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
-    }),
+    }, false),
+
+  me: (signal: AbortSignal) => request<User>('/auth/me', { signal }),
 
   // Produtos (Catálogo)
   getProducts: (search?: string, category?: string) => {
@@ -127,6 +149,8 @@ export const mobileApi = {
       headers,
       body: formData,
     });
+
+    await checkSession(response, token);
 
     if (!response.ok) {
       let errorMsg = 'Falha no upload da foto';

@@ -6,12 +6,12 @@ import {
   TouchableOpacity,
   ScrollView,
   RefreshControl,
-  SafeAreaView,
   Platform,
   StatusBar
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
-import { mobileApi } from '../services/api';
+import { mobileApi, SessionExpiredError } from '../services/api';
 
 interface HomeScreenProps {
   navigation: any;
@@ -31,6 +31,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
       const total = sales.reduce((acc, s) => acc + s.totalAmount, 0);
       setSalesTotal(total);
     } catch (err) {
+      if (err instanceof SessionExpiredError) return;
       console.error('Erro ao carregar estatísticas:', err);
     } finally {
       setRefreshing(false);

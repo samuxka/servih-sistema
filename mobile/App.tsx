@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
@@ -9,9 +10,21 @@ import { ProductDetailScreen } from './src/screens/ProductDetailScreen';
 import { SaleScreen } from './src/screens/SaleScreen';
 import { HistoryScreen } from './src/screens/HistoryScreen';
 
-// Navegador interno simplificado e resiliente
 function RootNavigator() {
   const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#4f46e5" />
+      </View>
+    );
+  }
+
+  return user ? <SignedInNavigator key={user.id} /> : <LoginScreen />;
+}
+
+function SignedInNavigator() {
   const [currentScreen, setCurrentScreen] = useState<'Home' | 'Catalog' | 'ProductDetail' | 'Sale' | 'History'>('Home');
   const [routeParams, setRouteParams] = useState<any>({});
   const [screenHistory, setScreenHistory] = useState<('Home' | 'Catalog' | 'ProductDetail' | 'Sale' | 'History')[]>(['Home']);
@@ -38,18 +51,6 @@ function RootNavigator() {
     },
   };
 
-  if (loading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#4f46e5" />
-      </View>
-    );
-  }
-
-  if (!user) {
-    return <LoginScreen />;
-  }
-
   return (
     <View style={styles.container}>
       {currentScreen === 'Home' && <HomeScreen navigation={navigation} />}
@@ -68,9 +69,11 @@ function RootNavigator() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <RootNavigator />
-    </AuthProvider>
+    <SafeAreaProvider>
+      <AuthProvider>
+        <RootNavigator />
+      </AuthProvider>
+    </SafeAreaProvider>
   );
 }
 
