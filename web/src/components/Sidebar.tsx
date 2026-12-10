@@ -6,7 +6,6 @@ import {
   UserCheck, 
   ShoppingCart, 
   LogOut,
-  Layers,
   Wallet,
   PanelLeftClose,
   PanelLeftOpen,
@@ -49,7 +48,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, setCurrentTab, onC
         {!collapsed && (
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold">
-              <Layers className="w-5 h-5" />
+              <img src="/servih-logo.png" alt="" className="h-full w-full rounded-lg bg-white object-contain" />
             </div>
             <div>
               <h1 className="font-bold text-base text-white tracking-wider">SERVIH</h1>

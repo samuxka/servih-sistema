@@ -3,19 +3,29 @@
     "name": "Servih Vendas",
     "slug": "servih-mobile",
     "version": "1.0.0",
+    "icon": "./assets/servih-logo.png",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true
     },
     "android": {
+      "package": "com.servih.vendas",
       "adaptiveIcon": {
-        "backgroundColor": "#4f46e5"
+        "foregroundImage": "./assets/servih-logo.png",
+        "backgroundColor": "#ffffff"
       }
     },
     "plugins": [
       "expo-asset",
-      "expo-font"
-    ]
+      "expo-font",
+      "expo-status-bar"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "eac795be-e604-4683-9849-7ea7132246c9"
+      }
+    },
+    "owner": "samuxka"
   }
 }

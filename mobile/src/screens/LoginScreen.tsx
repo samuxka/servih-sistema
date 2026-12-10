@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   View,
+  Image,
   Text,
   TextInput,
   TouchableOpacity,
@@ -66,7 +67,7 @@ export const LoginScreen: React.FC = () => {
         {/* Header Decorativo */}
         <View style={styles.header}>
           <View style={styles.iconContainer}>
-            <Text style={styles.iconText}>S</Text>
+            <Image source={require('../../assets/servih-logo.png')} style={styles.logo} resizeMode="contain" />
           </View>
           <Text style={styles.title}>SERVIH VENDAS</Text>
           <Text style={styles.subtitle}>Acesso Exclusivo para Funcionários</Text>
@@ -203,17 +204,16 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 14,
-    backgroundColor: '#4f46e5',
+    backgroundColor: '#ffffff',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#6366f1',
+    borderColor: '#e2e8f0',
   },
-  iconText: {
-    color: '#ffffff',
-    fontSize: 28,
-    fontWeight: '900',
+  logo: {
+    width: 52,
+    height: 52,
   },
   title: {
     fontSize: 22,

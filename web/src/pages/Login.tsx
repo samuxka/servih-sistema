@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
-import { Lock, Mail, ArrowRight, User, Phone, AlertCircle, Database, Layers } from 'lucide-react';
+import { Lock, Mail, ArrowRight, User, Phone, AlertCircle, Database } from 'lucide-react';
 
 export const Login: React.FC = () => {
   const { login, registerAdmin } = useAuth();
@@ -48,7 +48,7 @@ export const Login: React.FC = () => {
       <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-lg p-5 sm:p-8">
         <div className="text-center mb-6">
           <div className="inline-flex w-12 h-12 rounded-lg bg-indigo-600 items-center justify-center text-white mb-3">
-            <Layers className="w-6 h-6" />
+            <img src="/servih-logo.png" alt="" className="h-full w-full rounded-lg bg-white object-contain" />
           </div>
           <h1 className="text-xl font-bold text-white tracking-wide">
             {isRegistering ? 'Criar Primeiro Administrador' : 'Painel Administrativo'}
