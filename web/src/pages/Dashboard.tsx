@@ -82,10 +82,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
   }
 
   return (
-    <div className="p-8 space-y-6 max-w-7xl mx-auto">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-5 lg:space-y-6 max-w-7xl mx-auto">
       {/* Toast Alert de Nova Venda Recebida pelo App */}
       {newSaleAlert && (
-        <div className="bg-emerald-700 text-white p-4 rounded-lg border border-emerald-800 flex items-center justify-between">
+        <div className="bg-emerald-700 text-white p-4 rounded-lg border border-emerald-800 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded bg-emerald-800 flex items-center justify-center">
               <CheckCircle2 className="w-5 h-5 text-white" />
@@ -130,7 +130,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
       </div>
 
       {/* Cards de Métricas Principais */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <StatCard
           title="Faturamento Hoje"
           value={formatCurrency(data?.summary.revenueToday || 0)}
@@ -165,9 +165,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
       </div>
 
       {/* Grid de Seções: Vendas Recentes & Estoque Baixo */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         {/* Vendas Recentes (2 colunas) */}
-        <div className="lg:col-span-2 bg-white rounded-lg p-5 border border-slate-200 flex flex-col">
+        <div className="min-w-0 xl:col-span-2 bg-white rounded-lg p-5 border border-slate-200 flex flex-col">
           <div className="flex items-center justify-between pb-4 border-b border-slate-200 mb-4">
             <div>
               <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
@@ -194,14 +194,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
               {data.recentSales.map((sale) => (
                 <div
                   key={sale.id}
-                  className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-4"
+                  className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3">
                     <div className="w-9 h-9 rounded bg-white border border-slate-300 flex items-center justify-center font-bold text-xs text-slate-700">
                       #{sale.saleNumber}
                     </div>
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="font-bold text-xs text-slate-900">{sale.client.name}</span>
                         <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-200 text-slate-700 uppercase">
                           {sale.paymentMethod}

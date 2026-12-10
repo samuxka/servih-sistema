@@ -132,7 +132,7 @@ export const Employees: React.FC = () => {
   };
 
   return (
-    <div className="p-8 space-y-6 max-w-7xl mx-auto">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-5 lg:space-y-6 max-w-7xl mx-auto">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -188,7 +188,7 @@ export const Employees: React.FC = () => {
           <select
             value={filterRole}
             onChange={(e) => setFilterRole(e.target.value)}
-            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 focus:outline-none focus:border-indigo-500"
+            className="max-w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 focus:outline-none focus:border-indigo-500"
           >
             <option value="">Todos os Cargos</option>
             <option value="ADMIN">Administrador</option>
@@ -210,8 +210,8 @@ export const Employees: React.FC = () => {
             <p className="text-xs text-slate-400 mt-1">Tente ajustar a busca ou clique em 'Novo Funcionário'</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+          <div className="overflow-x-auto" role="region" aria-label="Tabela de funcionários" tabIndex={0}>
+            <table className="min-w-[680px] w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                   <th className="py-3 px-6">Funcionário</th>

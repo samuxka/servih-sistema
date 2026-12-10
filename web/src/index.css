@@ -9,6 +9,21 @@ body {
   background-color: #f8fafc;
 }
 
+body:has(.mobile-navigation[open]) {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mobile-navigation[open] > aside {
+    animation: mobile-navigation-enter 200ms ease-out;
+  }
+}
+
+@keyframes mobile-navigation-enter {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+
 /* Custom scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

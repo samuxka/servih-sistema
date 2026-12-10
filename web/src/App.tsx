@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Login } from './pages/Login';
 import { Sidebar } from './components/Sidebar';
@@ -13,6 +13,16 @@ import { Finance } from './pages/Finance';
 const MainLayout: React.FC = () => {
   const { user, loading, isAdmin } = useAuth();
   const [currentTab, setCurrentTab] = useState('dashboard');
+  const mobileMenu = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 768px)');
+    const closeOnDesktop = () => {
+      if (desktop.matches) mobileMenu.current?.close();
+    };
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, []);
 
   if (loading) {
     return (
@@ -61,12 +71,27 @@ const MainLayout: React.FC = () => {
 
   return (
     <div className="flex min-h-screen bg-slate-50">
-      <Sidebar currentTab={activeTab} setCurrentTab={setCurrentTab} />
+      <div className="sticky top-0 hidden self-start md:block">
+        <Sidebar currentTab={activeTab} setCurrentTab={setCurrentTab} />
+      </div>
 
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
-        <Navbar title={currentInfo.title} subtitle={currentInfo.subtitle} />
+      <dialog
+        id="mobile-navigation"
+        ref={mobileMenu}
+        aria-label="Menu lateral"
+        className="mobile-navigation fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-transparent p-0 backdrop:bg-slate-950/60 md:hidden"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) mobileMenu.current?.close();
+        }}
+      >
+        <Sidebar currentTab={activeTab} setCurrentTab={setCurrentTab} onClose={() => mobileMenu.current?.close()} />
+      </dialog>
 
-        <main className="flex-1 pb-12">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Navbar title={currentInfo.title} subtitle={currentInfo.subtitle}
+          onOpenNavigation={() => mobileMenu.current?.showModal()} />
+
+        <main className="min-w-0 flex-1 pb-12">
           {activeTab === 'dashboard' && <Dashboard onNavigateToTab={setCurrentTab} />}
           {currentTab === 'employees' && <Employees />}
           {currentTab === 'products' && <Products />}

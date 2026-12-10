@@ -15,7 +15,7 @@ type Draft = Omit<FinanceTransactionData, 'amountCents' | 'category' | 'taxCents
 
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 2 });
-const input = 'rounded-lg border border-slate-300 px-3 py-2 text-sm';
+const input = 'min-w-0 max-w-full rounded-lg border border-slate-300 px-3 py-2 text-sm';
 const primary = 'rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50';
 const calendar = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' });
 const paymentLabels: Record<string, string> = {
@@ -144,7 +144,7 @@ export function FinanceTransactions({ period, rows, sales, loadError, onChanged 
     <section className="rounded-xl border border-slate-200 bg-white">
       <div className="flex flex-wrap items-center justify-between gap-3 p-5">
         <h2 className="font-bold text-slate-900">Histórico de transferências</h2>
-        <label className="ml-auto flex items-center gap-2 text-xs font-semibold text-slate-600">
+        <label className="flex items-center sm:ml-auto gap-2 text-xs font-semibold text-slate-600">
           Situação
           <select className={input} value={filter} onChange={(event) => setFilter(event.target.value)}>
             <option value="">Todas</option>
@@ -176,8 +176,8 @@ export function FinanceTransactions({ period, rows, sales, loadError, onChanged 
       {!rows && !loadError && <p role="status" className="px-5 pb-5 text-sm text-slate-600">Carregando lançamentos…</p>}
       {rows && sales && visibleHistory.length === 0 && <p className="px-5 pb-5 text-sm text-slate-600">Nenhuma movimentação encontrada.</p>}
       {visibleHistory.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+        <div className="overflow-x-auto" role="region" aria-label="Histórico de transferências" tabIndex={0}>
+          <table className="min-w-[760px] w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs text-slate-600">
               <tr>
                 <th scope="col" className="px-5 py-3">Data</th>

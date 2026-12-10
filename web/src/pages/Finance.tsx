@@ -80,11 +80,11 @@ export function Finance() {
     total + (entry.direction === 'INCOME' ? entry.amountCents : -entry.amountCents - (entry.taxCents ?? 0)), 0);
   const cash = sales && transactions ? currency.format((received + manualNet) / 100) : '—';
 
-  const inputClass = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700';
+  const inputClass = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm min-w-0 text-slate-700';
   const buttonClass = 'inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold';
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-8">
+    <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6 lg:space-y-6 lg:p-8">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard title="Caixa do período" value={cash} subtitle="Recebimentos e entradas menos saídas" icon={Landmark} color="indigo" />
         <StatCard title="Total em vendas" value={sales ? currency.format((received + pending) / 100) : '—'} icon={Wallet} color="blue" />
@@ -93,7 +93,7 @@ export function Finance() {
       </div>
 
       <form
-        className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4"
+        className="grid gap-3 sm:flex sm:flex-wrap sm:items-end rounded-xl border border-slate-200 bg-white p-4"
         onSubmit={(event) => {
           event.preventDefault();
           refresh(period);

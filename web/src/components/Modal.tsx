@@ -35,7 +35,7 @@ export const Modal: React.FC<ModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
       {/* Backdrop */}
       <div 
         className="fixed inset-0 bg-slate-950/60"
@@ -46,7 +46,7 @@ export const Modal: React.FC<ModalProps> = ({
       <div 
         className={`relative bg-white rounded-lg border border-slate-300 w-full ${maxWidth} overflow-hidden z-10`}
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
+        <div className="flex items-center justify-between gap-3 px-4 py-4 sm:px-6 border-b border-slate-200 bg-slate-50">
           <h3 className="font-bold text-base text-slate-800">{title}</h3>
           <button
             onClick={onClose}
@@ -55,7 +55,7 @@ export const Modal: React.FC<ModalProps> = ({
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="p-6 max-h-[80vh] overflow-y-auto">
+        <div className="max-h-[calc(100dvh-7rem)] overflow-y-auto overscroll-contain p-4 sm:max-h-[80vh] sm:p-6">
           {children}
         </div>
       </div>

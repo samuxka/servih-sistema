@@ -45,7 +45,7 @@ export const Login: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-slate-950 flex flex-col justify-center items-center p-4">
-      <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-lg p-8">
+      <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-lg p-5 sm:p-8">
         <div className="text-center mb-6">
           <div className="inline-flex w-12 h-12 rounded-lg bg-indigo-600 items-center justify-center text-white mb-3">
             <Layers className="w-6 h-6" />
