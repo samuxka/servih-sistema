@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CircleCheck, Clock, RefreshCw, Wallet } from 'lucide-react';
 import { StatCard } from '../components/StatCard';
+import { FinanceTransactions } from '../components/FinanceTransactions';
 import { api } from '../services/api';
 import type { FinanceSale } from '../types';
 
@@ -89,12 +90,12 @@ export function Finance() {
         }}
       >
         <label className="grid gap-1 text-xs font-semibold text-slate-600">
-          Data inicial do pedido
+          Data inicial
           <input type="date" required className={inputClass} value={period.start} max={period.end}
             onChange={(event) => setPeriod({ ...period, start: event.target.value })} />
         </label>
         <label className="grid gap-1 text-xs font-semibold text-slate-600">
-          Data final do pedido
+          Data final
           <input type="date" required className={inputClass} value={period.end} min={period.start}
             onChange={(event) => setPeriod({ ...period, end: event.target.value })} />
         </label>
@@ -107,6 +108,7 @@ export function Finance() {
         </button>
       </form>
 
+      <FinanceTransactions period={query} />
       {error && <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-800">{error}</p>}
       {!sales && !error && <p role="status" className="p-4 text-sm text-slate-600">Carregando dados financeiros…</p>}
       {sales && (

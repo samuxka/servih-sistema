@@ -87,6 +87,18 @@ model FinanceEntry {
   @@index([createdAt])
 }
 
+model FinanceTransaction {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  description String
+  direction   String
+  amountCents Int
+  date        String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([date, createdAt])
+}
+
 model SaleItem {
   id        String   @id @default(auto()) @map("_id") @db.ObjectId
   quantity  Int

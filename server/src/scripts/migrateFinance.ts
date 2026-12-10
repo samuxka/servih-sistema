@@ -3,6 +3,11 @@ import { prisma } from '../lib/prisma';
 
 async function migrateFinance() {
   await prisma.$runCommandRaw({
+    createIndexes: 'FinanceTransaction',
+    indexes: [{ key: { date: 1, createdAt: 1 }, name: 'FinanceTransaction_date_createdAt_idx' }]
+  });
+
+  await prisma.$runCommandRaw({
     createIndexes: 'FinanceEntry',
     indexes: [
       { key: { saleId: 1 }, name: 'FinanceEntry_saleId_key', unique: true },

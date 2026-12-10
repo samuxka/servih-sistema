@@ -1,4 +1,4 @@
-import type { FinanceSale } from '../types';
+import type { FinanceSale, FinanceTransaction, FinanceTransactionData } from '../types';
 
 const BASE_URL = import.meta.env.VITE_API_URL || 'https://servih-sistema.onrender.com/api';
 
@@ -142,6 +142,14 @@ export const api = {
   getDashboardStats: () => request<any>('/sales/dashboard-stats'),
   getFinanceSales: (startDate: string, endDate: string) =>
     request<FinanceSale[]>(`/sales/finance${toQueryString({ startDate, endDate })}`),
+  getFinanceTransactions: (start: string, end: string) =>
+    request<FinanceTransaction[]>(`/finance/transactions${toQueryString({ start, end })}`),
+  createFinanceTransaction: (data: FinanceTransactionData) =>
+    request<FinanceTransaction>('/finance/transactions', { method: 'POST', body: JSON.stringify(data) }),
+  updateFinanceTransaction: (id: string, data: FinanceTransactionData) =>
+    request<FinanceTransaction>(`/finance/transactions/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteFinanceTransaction: (id: string) =>
+    request<void>(`/finance/transactions/${id}`, { method: 'DELETE' }),
 
   // Upload de Imagem
   uploadImage: async (file: File) => {
