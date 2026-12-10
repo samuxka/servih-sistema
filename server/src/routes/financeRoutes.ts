@@ -13,18 +13,21 @@ function isCalendarDate(value: unknown): value is string {
 }
 
 function transactionData(body: Request['body']) {
-  const { description, direction, amountCents, date, category } = body ?? {};
+  const { description, direction, amountCents, date, category, taxCents } = body ?? {};
   const name = typeof description === 'string' ? description.trim() : '';
   const categoryName = typeof category === 'string' ? category.trim() : '';
   if (!name || name.length > 200 || (direction !== 'INCOME' && direction !== 'EXPENSE')
     || !Number.isInteger(amountCents) || amountCents <= 0 || amountCents > 2_147_483_647
     || (category != null && typeof category !== 'string') || categoryName.length > 60
+    || (taxCents != null && (!Number.isInteger(taxCents) || taxCents < 0 || taxCents > 2_147_483_647))
+    || (direction !== 'EXPENSE' && taxCents > 0)
     || !isCalendarDate(date)) {
     return null;
   }
   return {
     description: name, direction, amountCents, date,
-    category: category === undefined ? undefined : categoryName || null
+    category: category === undefined ? undefined : categoryName || null,
+    taxCents: direction === 'EXPENSE' ? taxCents : null
   };
 }
 
@@ -56,6 +59,22 @@ financeRoutes.get('/', async (req, res) => {
       where: { date: { gte: start, lte: end } },
       orderBy: [{ date: 'desc' }, { createdAt: 'desc' }]
     }));
+  } catch (error) {
+    handleError(res, error);
+  }
+});
+
+financeRoutes.get('/categories', async (_req, res) => {
+  try {
+    const groups = await prisma.financeTransaction.groupBy({
+      by: ['category'],
+      where: { category: { not: null } }
+    });
+    const categories = new Map<string, string>();
+    for (const { category } of groups) {
+      if (category?.trim()) categories.set(category.toLocaleLowerCase('pt-BR'), category);
+    }
+    res.json([...categories.values()].sort((a, b) => a.localeCompare(b, 'pt-BR')));
   } catch (error) {
     handleError(res, error);
   }

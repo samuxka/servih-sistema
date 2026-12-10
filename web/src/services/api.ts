@@ -144,6 +144,7 @@ export const api = {
     request<FinanceSale[]>(`/sales/finance${toQueryString({ startDate, endDate })}`),
   getFinanceTransactions: (start: string, end: string) =>
     request<FinanceTransaction[]>(`/finance/transactions${toQueryString({ start, end })}`),
+  getFinanceCategories: () => request<string[]>('/finance/transactions/categories'),
   createFinanceTransaction: (data: FinanceTransactionData) =>
     request<FinanceTransaction>('/finance/transactions', { method: 'POST', body: JSON.stringify(data) }),
   updateFinanceTransaction: (id: string, data: FinanceTransactionData) =>

@@ -77,7 +77,7 @@ export function Finance() {
   }
 
   const manualNet = (transactions ?? []).reduce((total, entry) =>
-    total + (entry.direction === 'INCOME' ? entry.amountCents : -entry.amountCents), 0);
+    total + (entry.direction === 'INCOME' ? entry.amountCents : -entry.amountCents - (entry.taxCents ?? 0)), 0);
   const cash = sales && transactions ? currency.format((received + manualNet) / 100) : '—';
 
   const inputClass = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700';

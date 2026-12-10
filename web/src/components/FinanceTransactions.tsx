@@ -1,12 +1,13 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Plus } from 'lucide-react';
 import { api } from '../services/api';
 import type { FinanceSale, FinanceTransaction, FinanceTransactionData } from '../types';
 import { Modal } from './Modal';
 import { ConfirmDialog } from './ConfirmDialog';
 
-type Draft = Omit<FinanceTransactionData, 'amountCents' | 'category'> & {
+type Draft = Omit<FinanceTransactionData, 'amountCents' | 'category' | 'taxCents'> & {
   amount: string;
+  tax: string;
   category: string;
   id?: string;
 };
@@ -14,7 +15,6 @@ type Draft = Omit<FinanceTransactionData, 'amountCents' | 'category'> & {
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const input = 'rounded-lg border border-slate-300 px-3 py-2 text-sm';
 const primary = 'rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50';
-const categorySuggestions = ['Fornecedores', 'Frete', 'Marketing', 'Impostos', 'Outras receitas', 'Outras despesas'];
 const calendar = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' });
 const paymentLabels: Record<string, string> = {
   PIX: 'Pix',
@@ -44,6 +44,21 @@ export function FinanceTransactions({ period, rows, sales, loadError, onChanged 
   const [actionError, setActionError] = useState('');
   const [filter, setFilter] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
+  const [usedCategories, setUsedCategories] = useState<string[]>([]);
+  const [categoryLoadError, setCategoryLoadError] = useState(false);
+  const [newCategory, setNewCategory] = useState(false);
+  const editing = draft !== null;
+
+  useEffect(() => {
+    if (!editing) return;
+    let active = true;
+    setCategoryLoadError(false);
+    api.getFinanceCategories()
+      .then((data) => { if (active) setUsedCategories(data); })
+      .catch(() => { if (active) setCategoryLoadError(true); });
+    return () => { active = false; };
+  }, [editing]);
+
   const history = [
     ...(rows ?? []).map((row) => ({
       id: 'manual-' + row.id,
@@ -52,7 +67,8 @@ export function FinanceTransactions({ period, rows, sales, loadError, onChanged 
       category: row.category || 'Sem categoria',
       type: row.direction === 'INCOME' ? 'Entrada manual' : 'Saída manual',
       status: 'MANUAL' as const,
-      amount: (row.direction === 'INCOME' ? 1 : -1) * row.amountCents / 100,
+      amount: row.direction === 'INCOME' ? row.amountCents / 100 : -(row.amountCents + (row.taxCents ?? 0)) / 100,
+      tax: row.direction === 'EXPENSE' ? (row.taxCents ?? 0) : 0,
       manual: row,
     })),
     ...(sales ?? []).map((sale) => ({
@@ -63,6 +79,7 @@ export function FinanceTransactions({ period, rows, sales, loadError, onChanged 
       type: paymentLabels[sale.paymentMethod] ?? sale.paymentMethod,
       status: sale.status,
       amount: sale.totalAmount,
+      tax: 0,
       manual: null,
     })),
   ];
@@ -71,7 +88,8 @@ export function FinanceTransactions({ period, rows, sales, loadError, onChanged 
     (!filter || entry.status === filter) &&
     (!categoryFilter || entry.category.toLocaleLowerCase('pt-BR') === categoryFilter)
   ).sort((a, b) => b.date.getTime() - a.date.getTime());
-  const suggestions = new Set([...categorySuggestions, ...(rows ?? []).flatMap((row) => row.category ? [row.category] : [])]);
+  const categoryChoices = new Map(usedCategories.map((name) => [name.toLocaleLowerCase('pt-BR'), name]));
+  if (draft?.category && !newCategory) categoryChoices.set(draft.category.toLocaleLowerCase('pt-BR'), draft.category);
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -81,6 +99,7 @@ export function FinanceTransactions({ period, rows, sales, loadError, onChanged 
       category: draft.category.trim(),
       direction: draft.direction,
       date: draft.date,
+      taxCents: draft.direction === 'EXPENSE' && draft.tax ? Math.round(Number(draft.tax) * 100) : null,
       amountCents: Math.round(Number(draft.amount) * 100)
     };
     setBusy(true);
@@ -135,7 +154,8 @@ export function FinanceTransactions({ period, rows, sales, loadError, onChanged 
         </label>
         <button type="button" className={primary + ' inline-flex items-center gap-2'} onClick={() => {
           setActionError('');
-          setDraft({ description: '', category: '', direction: 'INCOME', amount: '', date: period.end });
+          setNewCategory(false);
+          setDraft({ description: '', category: '', direction: 'INCOME', amount: '', tax: '', date: period.end });
         }}>
           <Plus className="h-4 w-4" aria-hidden="true" />
           Novo lançamento
@@ -168,7 +188,10 @@ export function FinanceTransactions({ period, rows, sales, loadError, onChanged 
                   <td className="px-5 py-3">{row.category}</td>
                   <td className="px-5 py-3">{row.type}</td>
                   <td className="px-5 py-3">{statusLabels[row.status]}</td>
-                  <td className="px-5 py-3 text-right whitespace-nowrap tabular-nums">{money.format(row.amount)}</td>
+                  <td className="px-5 py-3 text-right whitespace-nowrap tabular-nums">
+                    {money.format(row.amount)}
+                    {row.tax > 0 && <span className="block text-xs text-slate-500">Inclui {money.format(row.tax / 100)} de imposto</span>}
+                  </td>
                   <td className="px-5 py-3 text-right whitespace-nowrap">
                     {row.manual ? (
                       <>
@@ -176,7 +199,13 @@ export function FinanceTransactions({ period, rows, sales, loadError, onChanged 
                           const entry = row.manual;
                           if (!entry) return;
                           setActionError('');
-                          setDraft({ ...entry, category: entry.category ?? '', amount: (entry.amountCents / 100).toFixed(2) });
+                          setNewCategory(false);
+                          setDraft({
+                            ...entry,
+                            category: entry.category ?? '',
+                            amount: (entry.amountCents / 100).toFixed(2),
+                            tax: entry.taxCents ? (entry.taxCents / 100).toFixed(2) : '',
+                          });
                         }}>Editar</button>
                         <button type="button" className="font-semibold text-red-700" onClick={() => {
                           setActionError('');
@@ -203,12 +232,26 @@ export function FinanceTransactions({ period, rows, sales, loadError, onChanged 
             </label>
             <label className="grid gap-1 text-sm font-medium">
               Categoria
-              <input list="finance-category-suggestions" maxLength={60} className={input}
-                value={draft.category} onChange={(event) => setDraft({ ...draft, category: event.target.value })} />
-              <datalist id="finance-category-suggestions">
-                {[...suggestions].map((category) => <option key={category} value={category} />)}
-              </datalist>
+              <select className={input}
+                value={newCategory ? 'new' : draft.category ? 'category:' + draft.category.toLocaleLowerCase('pt-BR') : ''}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setNewCategory(value === 'new');
+                  setDraft({ ...draft, category: categoryChoices.get(value.slice('category:'.length)) ?? '' });
+                }}>
+                <option value="">Sem categoria</option>
+                {[...categoryChoices].map(([key, name]) => <option key={key} value={'category:' + key}>{name}</option>)}
+                <option value="new">+ Nova categoria</option>
+              </select>
             </label>
+            {categoryLoadError && <p role="status" className="text-sm text-amber-700">Não foi possível carregar as categorias usadas.</p>}
+            {newCategory && (
+              <label className="grid gap-1 text-sm font-medium">
+                Nome da nova categoria
+                <input required maxLength={60} className={input} value={draft.category}
+                  onChange={(event) => setDraft({ ...draft, category: event.target.value })} />
+              </label>
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="grid gap-1 text-sm font-medium">
                 Tipo
@@ -224,6 +267,13 @@ export function FinanceTransactions({ period, rows, sales, loadError, onChanged 
                   value={draft.amount} onChange={(event) => setDraft({ ...draft, amount: event.target.value })} />
               </label>
             </div>
+            {draft.direction === 'EXPENSE' && (
+              <label className="grid gap-1 text-sm font-medium">
+                Imposto adicional (R$)
+                <input type="number" step="0.01" min="0" max="21474836.47" className={input}
+                  value={draft.tax} onChange={(event) => setDraft({ ...draft, tax: event.target.value })} />
+              </label>
+            )}
             <label className="grid gap-1 text-sm font-medium">
               Data
               <input required type="date" className={input} value={draft.date}

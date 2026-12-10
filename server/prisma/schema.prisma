@@ -93,6 +93,7 @@ model FinanceTransaction {
   category    String?
   direction   String
   amountCents Int
+  taxCents    Int?
   date        String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt

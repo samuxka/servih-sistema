@@ -87,6 +87,7 @@ export interface FinanceTransactionData {
   category?: string | null;
   direction: 'INCOME' | 'EXPENSE';
   amountCents: number;
+  taxCents?: number | null;
   date: string;
 }
 
