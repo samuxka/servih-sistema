@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
+import { productDetails } from '../lib/productPricing';
 
 export const clientController = {
   async list(req: Request, res: Response): Promise<void> {
@@ -45,7 +46,7 @@ export const clientController = {
             orderBy: { createdAt: 'desc' },
             include: {
               employee: { select: { name: true } },
-              items: { include: { product: true } }
+              items: { include: { product: { select: productDetails } } }
             }
           }
         }

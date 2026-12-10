@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { AuthenticatedRequest } from '../middlewares/auth';
 import { calculateCardFee, getCardFee, isCardPayment } from '../lib/financeSettings';
+import { productDetails } from '../lib/productPricing';
 
 export const saleController = {
   // Criar nova venda (usado pelo App Mobile e Web)
@@ -230,7 +231,7 @@ export const saleController = {
           client: true,
           items: {
             include: {
-              product: true
+              product: { select: productDetails }
             }
           }
         }
@@ -291,7 +292,7 @@ export const saleController = {
           client: true,
           items: {
             include: {
-              product: true
+              product: { select: productDetails }
             }
           }
         }

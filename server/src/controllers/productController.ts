@@ -1,5 +1,7 @@
 import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
+import { calculateProductPricing, productDetails } from '../lib/productPricing';
+import type { AuthenticatedRequest } from '../middlewares/auth';
 
 export const productController = {
   async listPublic(_req: Request, res: Response): Promise<void> {
@@ -30,7 +32,7 @@ export const productController = {
     }
   },
 
-  async list(req: Request, res: Response): Promise<void> {
+  async list(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const { search, category, activeOnly } = req.query;
 
@@ -54,7 +56,8 @@ export const productController = {
 
       const products = await prisma.product.findMany({
         where,
-        orderBy: { name: 'asc' }
+        orderBy: { name: 'asc' },
+        select: { ...productDetails, pricing: req.user?.role === 'ADMIN' }
       });
 
       res.json(products);
@@ -76,11 +79,12 @@ export const productController = {
     }
   },
 
-  async getById(req: Request, res: Response): Promise<void> {
+  async getById(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const { id } = req.params;
       const product = await prisma.product.findUnique({
-        where: { id }
+        where: { id },
+        select: { ...productDetails, pricing: req.user?.role === 'ADMIN' }
       });
 
       if (!product) {
@@ -97,9 +101,14 @@ export const productController = {
 
   async create(req: Request, res: Response): Promise<void> {
     try {
-      const { name, description, price, stock, category, sku, imageUrl, images, active } = req.body;
+      const { name, description, price, pricing, stock, category, sku, imageUrl, images, active } = req.body;
+      const calculated = pricing == null ? null : calculateProductPricing(pricing);
+      if (pricing != null && !calculated) {
+        res.status(400).json({ error: 'Confira o preço de compra e os valores adicionados' });
+        return;
+      }
 
-      if (!name || price === undefined) {
+      if (!name || (!calculated && (price == null || !Number.isFinite(Number(price)) || Number(price) < 0))) {
         res.status(400).json({ error: 'Nome e preço são obrigatórios' });
         return;
       }
@@ -128,7 +137,8 @@ export const productController = {
         data: {
           name,
           description: description || null,
-          price: Number(price),
+          price: calculated?.price ?? Number(price),
+          pricing: calculated?.pricing,
           stock: stock !== undefined ? Number(stock) : 0,
           category: category || 'Geral',
           sku: sku ? String(sku).trim() : null,
@@ -148,7 +158,13 @@ export const productController = {
   async update(req: Request, res: Response): Promise<void> {
     try {
       const { id } = req.params;
-      const { name, description, price, stock, category, sku, imageUrl, images, active } = req.body;
+      const { name, description, price, pricing, stock, category, sku, imageUrl, images, active } = req.body;
+      const calculated = pricing == null ? null : calculateProductPricing(pricing);
+      if ((pricing != null && !calculated) || (!calculated && price !== undefined
+        && (price === null || !Number.isFinite(Number(price)) || Number(price) < 0))) {
+        res.status(400).json({ error: 'Confira o preço de compra e os valores adicionados' });
+        return;
+      }
 
       const product = await prisma.product.findUnique({ where: { id } });
       if (!product) {
@@ -186,7 +202,8 @@ export const productController = {
         data: {
           name: name ?? product.name,
           description: description !== undefined ? description : product.description,
-          price: price !== undefined ? Number(price) : product.price,
+          price: calculated?.price ?? (price !== undefined ? Number(price) : product.price),
+          pricing: calculated?.pricing ?? (price !== undefined && Number(price) !== product.price ? null : undefined),
           stock: stock !== undefined ? Number(stock) : product.stock,
           category: category ?? product.category,
           sku: sku !== undefined ? (sku ? String(sku).trim() : null) : product.sku,

@@ -11,11 +11,17 @@ export interface User {
   };
 }
 
+export interface ProductPricing {
+  purchaseCostCents: number;
+  adjustments: { name: string; mode: 'FIXED' | 'PERCENT'; value: number }[];
+}
+
 export interface Product {
   id: string;
   name: string;
   description?: string | null;
   price: number;
+  pricing?: ProductPricing | null;
   stock: number;
   category: string;
   sku?: string | null;

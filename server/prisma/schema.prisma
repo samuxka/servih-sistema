@@ -26,6 +26,7 @@ model Product {
   name        String
   description String?
   price       Float
+  pricing     Json?
   stock       Int      @default(0)
   category    String   @default("Geral")
   sku         String?  @unique

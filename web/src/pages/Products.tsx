@@ -17,6 +17,7 @@ import { api } from '../services/api';
 import { Product } from '../types';
 import { Modal } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { ProductPricingFields, pricingDraft, pricingPayload, salePriceCents, type PricingDraft } from '../components/ProductPricingFields';
 
 export const Products: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
@@ -28,6 +29,7 @@ export const Products: React.FC = () => {
   // Modal Criar/Editar
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [pricing, setPricing] = useState<PricingDraft | null>(null);
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -75,6 +77,7 @@ export const Products: React.FC = () => {
 
   const handleOpenCreate = () => {
     setEditingProduct(null);
+    setPricing(pricingDraft());
     setFormData({
       name: '',
       description: '',
@@ -92,6 +95,7 @@ export const Products: React.FC = () => {
 
   const handleOpenEdit = (prod: Product) => {
     setEditingProduct(prod);
+    setPricing(prod.pricing ? pricingDraft(prod.pricing) : null);
     const existingImages = prod.images && prod.images.length > 0
       ? prod.images
       : (prod.imageUrl ? [prod.imageUrl] : []);
@@ -117,10 +121,12 @@ export const Products: React.FC = () => {
     setIsSaving(true);
 
     try {
+      const composition = pricing ? pricingPayload(pricing) : undefined;
       const payload = {
         name: formData.name,
         description: formData.description,
-        price: parseFloat(formData.price),
+        price: composition ? salePriceCents(composition) / 100 : parseFloat(formData.price),
+        pricing: composition,
         stock: parseInt(formData.stock, 10) || 0,
         category: formData.category,
         sku: formData.sku || null,
@@ -129,7 +135,7 @@ export const Products: React.FC = () => {
         active: formData.active
       };
 
-      if (isNaN(payload.price) || payload.price < 0) {
+      if (!Number.isFinite(payload.price) || payload.price < 0 || (composition && payload.price > 21474836.47)) {
         throw new Error('Informe um preço válido');
       }
 
@@ -352,8 +358,10 @@ export const Products: React.FC = () => {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
+          {pricing ? (
+            <ProductPricingFields draft={pricing} onChange={setPricing} />
+          ) : (
+            <div className="space-y-2">
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">Preço de Venda (R$) *</label>
               <input
                 type="number"
@@ -364,20 +372,25 @@ export const Products: React.FC = () => {
                 placeholder="Ex: 499.90"
                 className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-indigo-500"
               />
+              <button type="button" className="inline-flex items-center gap-1 text-sm font-semibold text-indigo-700"
+                onClick={() => setPricing(pricingDraft())}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Compor preço de venda
+              </button>
             </div>
+          )}
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Quantidade em Estoque *</label>
-              <input
-                type="number"
-                required
-                value={formData.stock}
-                onChange={(e) => setFormData({ ...formData, stock: e.target.value })}
-                placeholder="Ex: 25"
-                className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-indigo-500"
-              />
-            </div>
-          </div>
+          <label className="grid gap-1.5 text-xs font-semibold text-slate-700">
+            Quantidade em Estoque *
+            <input
+              type="number"
+              required
+              value={formData.stock}
+              onChange={(e) => setFormData({ ...formData, stock: e.target.value })}
+              placeholder="Ex: 25"
+              className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-indigo-500"
+            />
+          </label>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
