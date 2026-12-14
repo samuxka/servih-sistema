@@ -324,15 +324,38 @@ export const saleController = {
           createdAt: true,
           status: true,
           paymentMethod: true,
-          totalAmount: true,
-          sale: { select: { saleNumber: true, client: { select: { name: true } }, employee: { select: { id: true, name: true } } } }
+          totalAmount: true
         }
       });
-      res.json(entries.map(({ saleId, sale, ...payment }) => ({
-        id: saleId,
-        ...sale,
-        ...payment
-      })));
+      const sales = entries.length ? await prisma.sale.findMany({
+        where: { id: { in: entries.map(({ saleId }) => saleId) } },
+        select: { id: true, saleNumber: true, clientId: true, employeeId: true }
+      }) : [];
+      const [clients, employees] = sales.length ? await Promise.all([
+        prisma.client.findMany({
+          where: { id: { in: [...new Set(sales.map(({ clientId }) => clientId))] } },
+          select: { id: true, name: true }
+        }),
+        prisma.user.findMany({
+          where: { id: { in: [...new Set(sales.map(({ employeeId }) => employeeId))] } },
+          select: { id: true, name: true }
+        })
+      ]) : [[], []];
+      const salesById = new Map(sales.map((sale) => [sale.id, sale]));
+      const clientsById = new Map(clients.map(({ id, name }) => [id, name]));
+      const employeesById = new Map(employees.map((employee) => [employee.id, employee]));
+
+      res.json(entries.flatMap(({ saleId, ...payment }) => {
+        const sale = salesById.get(saleId);
+        if (!sale) return [];
+        return [{
+          id: saleId,
+          saleNumber: sale.saleNumber,
+          client: { name: clientsById.get(sale.clientId) ?? 'Cliente indisponível' },
+          employee: employeesById.get(sale.employeeId) ?? null,
+          ...payment
+        }];
+      }));
     } catch (error) {
       console.error('Erro ao buscar dados financeiros:', error);
       res.status(500).json({ error: 'Erro ao carregar o financeiro' });
