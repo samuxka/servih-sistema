@@ -15,6 +15,7 @@ model User {
   role      String   @default("EMPLOYEE") // "ADMIN" | "EMPLOYEE"
   phone     String?
   active    Boolean  @default(true)
+  commissionBps Int?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -49,6 +50,7 @@ model Client {
   city      String?
   state     String?
   notes     String?
+  createdById String? @db.ObjectId
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

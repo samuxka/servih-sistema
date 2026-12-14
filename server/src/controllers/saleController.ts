@@ -99,6 +99,7 @@ export const saleController = {
             const createdClient = await tx.client.create({
               data: {
                 name: newClient.name.trim(),
+                createdById: employeeId,
                 phone: newClient.phone ? newClient.phone.trim() : null,
                 email: newClient.email ? newClient.email.trim() : null,
                 document: newClient.document ? newClient.document.trim() : null,
@@ -369,7 +370,7 @@ export const saleController = {
           where: { date: { lte: now.toISOString().slice(0, 10) } },
           _sum: { amountCents: true, taxCents: true }
         }),
-        prisma.product.findMany({ where: { stock: { gt: 0 } }, select: { stock: true, price: true } })
+        prisma.product.findMany({ where: { stock: { gt: 0 } }, select: { stock: true, price: true, pricing: true } })
       ]);
 
       for (const sale of recentCompleted) {
@@ -387,6 +388,14 @@ export const saleController = {
       }, 0);
       const cashBalance = (Math.round((received._sum.totalAmount ?? 0) * 100) + manualNet) / 100;
       const inventoryValue = stock.reduce((total, product) => total + Math.round(product.price * 100) * product.stock, 0) / 100;
+      let inventoryCostCents = 0;
+      let inventoryMissingCost = 0;
+      for (const product of stock) {
+        const pricing = product.pricing;
+        const cost = pricing && typeof pricing === 'object' && !Array.isArray(pricing) ? pricing.purchaseCostCents : null;
+        if (typeof cost === 'number' && Number.isInteger(cost) && cost >= 0) inventoryCostCents += cost * product.stock;
+        else inventoryMissingCost++;
+      }
 
       const totalEmployees = await prisma.user.count({ where: { active: true } });
       const totalProducts = await prisma.product.count({ where: { active: true } });
@@ -422,6 +431,8 @@ export const saleController = {
           totalSalesCount: salesTotals._count,
           cashBalance,
           inventoryValue,
+          inventoryCost: inventoryCostCents / 100,
+          inventoryMissingCost,
           totalEmployees,
           totalProducts,
           totalClients

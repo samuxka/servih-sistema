@@ -1,4 +1,4 @@
-import type { CardFeeSettings, FinanceSale, FinanceTransaction, FinanceTransactionData } from '../types';
+import type { CardFeeSettings, EmployeeReport, FinanceSale, FinanceTransaction, FinanceTransactionData } from '../types';
 
 const BASE_URL = import.meta.env.VITE_API_URL || 'https://servih-sistema.onrender.com/api';
 
@@ -75,6 +75,11 @@ export const api = {
     return request<any[]>(`/employees${toQueryString(params)}`);
   },
   getEmployeeById: (id: string) => request<any>(`/employees/${id}`),
+  getEmployeeReport: (id: string) => request<EmployeeReport>(`/employees/${id}/report`),
+  updateEmployeeCommission: (id: string, commissionBps: number | null) =>
+    request<{ commissionBps: number | null }>(`/employees/${id}/commission`, {
+      method: 'PUT', body: JSON.stringify({ commissionBps })
+    }),
   createEmployee: (data: any) =>
     request<any>('/employees', {
       method: 'POST',

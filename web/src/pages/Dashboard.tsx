@@ -142,11 +142,20 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
           color="emerald"
         />
         <StatCard
-          title="Valor do estoque"
+          title="Faturamento potencial do estoque"
           value={data?.summary.inventoryValue == null ? '—' : formatCurrency(data.summary.inventoryValue)}
           subtitle="Quantidade disponível × preço de venda"
           icon={Boxes}
           color="purple"
+        />
+        <StatCard
+          title="Valor investido no estoque"
+          value={data?.summary.inventoryCost == null ? '—' : formatCurrency(data.summary.inventoryCost)}
+          subtitle={data?.summary.inventoryMissingCost
+            ? `Subtotal · ${data.summary.inventoryMissingCost} produtos sem preço de compra`
+            : 'Quantidade disponível × preço de compra'}
+          icon={Boxes}
+          color="blue"
         />
         <StatCard
           title="Faturamento Hoje"

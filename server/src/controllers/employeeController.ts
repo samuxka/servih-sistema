@@ -3,6 +3,65 @@ import bcrypt from 'bcryptjs';
 import { prisma } from '../lib/prisma';
 
 export const employeeController = {
+  async getReport(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const employee = await prisma.user.findUnique({ where: { id }, select: { commissionBps: true } });
+      if (!employee) {
+        res.status(404).json({ error: 'Funcionário não encontrado' });
+        return;
+      }
+      const [sales, clients] = await Promise.all([
+        prisma.sale.groupBy({
+          by: ['paymentMethod'],
+          where: { employeeId: id, status: 'COMPLETED' },
+          _sum: { totalAmount: true, cardFeeCents: true }
+        }),
+        prisma.client.count({ where: { createdById: id } })
+      ]);
+      const payments = { cash: 0, card: 0, pix: 0, other: 0 };
+      let cardFees = 0;
+      for (const sale of sales) {
+        const cents = Math.round((sale._sum.totalAmount ?? 0) * 100);
+        const method = sale.paymentMethod;
+        if (method === 'DINHEIRO') payments.cash += cents;
+        else if (method === 'CARTAO_CREDITO' || method === 'CARTAO_DEBITO') payments.card += cents;
+        else if (method === 'PIX') payments.pix += cents;
+        else payments.other += cents;
+        cardFees += sale._sum.cardFeeCents ?? 0;
+      }
+      const totalCents = payments.cash + payments.card + payments.pix + payments.other;
+      const commissionBps = employee.commissionBps;
+      const commissionBaseCents = Math.max(0, totalCents - cardFees);
+      res.json({
+        totalCents, payments, clients, commissionBps, commissionBaseCents,
+        commissionCents: commissionBps == null ? null : Math.round(commissionBaseCents * commissionBps / 10_000)
+      });
+    } catch (error) {
+      console.error('Erro ao carregar relatório do funcionário:', error);
+      res.status(500).json({ error: 'Não foi possível carregar o relatório' });
+    }
+  },
+
+  async updateCommission(req: Request, res: Response): Promise<void> {
+    const { commissionBps } = req.body ?? {};
+    if (commissionBps !== null && (!Number.isInteger(commissionBps) || commissionBps < 0 || commissionBps > 10_000)) {
+      res.status(400).json({ error: 'Informe uma comissão de 0% a 100% ou deixe o campo em branco' });
+      return;
+    }
+    try {
+      const result = await prisma.user.updateMany({ where: { id: req.params.id }, data: { commissionBps } });
+      if (!result.count) {
+        res.status(404).json({ error: 'Funcionário não encontrado' });
+        return;
+      }
+      res.json({ commissionBps });
+    } catch (error) {
+      console.error('Erro ao atualizar comissão:', error);
+      res.status(500).json({ error: 'Não foi possível salvar a comissão' });
+    }
+  },
+
   async list(req: Request, res: Response): Promise<void> {
     try {
       const { search, role } = req.query;

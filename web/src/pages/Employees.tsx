@@ -15,9 +15,12 @@ import {
 import { api } from '../services/api';
 import { User } from '../types';
 import { Modal } from '../components/Modal';
+import { EmployeeReportModal } from '../components/EmployeeReportModal';
+import { useAuth } from '../context/AuthContext';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 
 export const Employees: React.FC = () => {
+  const { isAdmin } = useAuth();
   const [employees, setEmployees] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -26,6 +29,7 @@ export const Employees: React.FC = () => {
 
   // Modal de Criar/Editar
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [reportEmployee, setReportEmployee] = useState<User | null>(null);
   const [editingEmployee, setEditingEmployee] = useState<User | null>(null);
   const [formData, setFormData] = useState({
     name: '',
@@ -231,7 +235,10 @@ export const Employees: React.FC = () => {
                           {emp.name.charAt(0).toUpperCase()}
                         </div>
                         <div>
-                          <p className="font-bold text-slate-900 text-sm">{emp.name}</p>
+                          {isAdmin ? (
+                            <button type="button" className="text-left text-sm font-bold text-indigo-700 hover:underline"
+                              onClick={() => setReportEmployee(emp)} title="Abrir relatório">{emp.name}</button>
+                          ) : <p className="text-sm font-bold text-slate-900">{emp.name}</p>}
                           <p className="text-slate-500 text-[11px]">{emp.email}</p>
                         </div>
                       </div>
@@ -307,6 +314,7 @@ export const Employees: React.FC = () => {
         )}
       </div>
 
+      {reportEmployee && <EmployeeReportModal key={reportEmployee.id} employee={reportEmployee} onClose={() => setReportEmployee(null)} />}
       {/* Modal de Criação / Edição */}
       <Modal
         isOpen={isModalOpen}

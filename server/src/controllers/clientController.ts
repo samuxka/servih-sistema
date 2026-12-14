@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { productDetails } from '../lib/productPricing';
+import type { AuthenticatedRequest } from '../middlewares/auth';
 
 export const clientController = {
   async list(req: Request, res: Response): Promise<void> {
@@ -64,7 +65,7 @@ export const clientController = {
     }
   },
 
-  async create(req: Request, res: Response): Promise<void> {
+  async create(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const { name, email, phone, document, address, city, state, notes } = req.body;
 
@@ -76,6 +77,7 @@ export const clientController = {
       const client = await prisma.client.create({
         data: {
           name: name.trim(),
+          createdById: req.user?.id,
           email: email ? email.trim() : null,
           phone: phone ? phone.trim() : null,
           document: document ? document.trim() : null,

@@ -120,6 +120,8 @@ export interface DashboardStats {
     totalRevenue: number;
     cashBalance?: number;
     inventoryValue?: number;
+    inventoryCost?: number;
+    inventoryMissingCost?: number;
     totalSalesCount: number;
     totalEmployees: number;
     totalProducts: number;
@@ -128,4 +130,13 @@ export interface DashboardStats {
   lowStockProducts: Product[];
   monthlySales?: { month: string; amount: number; count: number }[];
   recentSales: Sale[];
+}
+
+export interface EmployeeReport {
+  totalCents: number;
+  payments: { cash: number; card: number; pix: number; other: number };
+  clients: number;
+  commissionBps: number | null;
+  commissionBaseCents: number;
+  commissionCents: number | null;
 }
