@@ -13,9 +13,14 @@ import {
   Clock
 } from 'lucide-react';
 import { api } from '../services/api';
-import { Client } from '../types';
+import type { Client, ClientReport } from '../types';
 import { Modal } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+
+const paymentLabels: Record<string, string> = {
+  PIX: 'Pix', DINHEIRO: 'Dinheiro', CARTAO_CREDITO: 'Cartão de crédito', CARTAO_DEBITO: 'Cartão de débito'
+};
+const paymentStatuses = { COMPLETED: 'Pago', PENDING_PAYMENT: 'Pendente', CANCELLED: 'Cancelado' };
 
 export const Clients: React.FC = () => {
   const [clients, setClients] = useState<Client[]>([]);
@@ -33,14 +38,29 @@ export const Clients: React.FC = () => {
     address: '',
     city: '',
     state: '',
-    notes: ''
+    notes: '',
+    referredById: ''
   });
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState('');
 
   // Detalhes do Cliente e Histórico de Vendas
-  const [viewingClient, setViewingClient] = useState<any | null>(null);
+  const [viewingClient, setViewingClient] = useState<ClientReport | null>(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
+  const [referrerOptions, setReferrerOptions] = useState<Client[]>([]);
+  const [referrerStatus, setReferrerStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+
+  useEffect(() => {
+    if (!isModalOpen) return;
+    let active = true;
+    setReferrerStatus('loading');
+    api.getClients().then((data: Client[]) => {
+      if (!active) return;
+      setReferrerOptions(data);
+      setReferrerStatus('ready');
+    }).catch(() => { if (active) setReferrerStatus('error'); });
+    return () => { active = false; };
+  }, [isModalOpen]);
 
   // Exclusão
   const [deletingClient, setDeletingClient] = useState<Client | null>(null);
@@ -75,7 +95,8 @@ export const Clients: React.FC = () => {
       address: '',
       city: '',
       state: '',
-      notes: ''
+      notes: '',
+      referredById: ''
     });
     setFormError('');
     setIsModalOpen(true);
@@ -91,7 +112,8 @@ export const Clients: React.FC = () => {
       address: cli.address || '',
       city: cli.city || '',
       state: cli.state || '',
-      notes: cli.notes || ''
+      notes: cli.notes || '',
+      referredById: cli.referredById || ''
     });
     setFormError('');
     setIsModalOpen(true);
@@ -103,7 +125,7 @@ export const Clients: React.FC = () => {
       const fullData = await api.getClientById(cli.id);
       setViewingClient(fullData);
     } catch (err) {
-      alert('Erro ao carregar histórico do cliente');
+      alert('Erro ao carregar relatório do cliente');
     } finally {
       setLoadingDetails(false);
     }
@@ -115,10 +137,11 @@ export const Clients: React.FC = () => {
     setIsSaving(true);
 
     try {
+      const payload = { ...formData, referredById: formData.referredById || null };
       if (editingClient) {
-        await api.updateClient(editingClient.id, formData);
+        await api.updateClient(editingClient.id, payload);
       } else {
-        await api.createClient(formData);
+        await api.createClient(payload);
       }
       setIsModalOpen(false);
       loadClients();
@@ -146,6 +169,8 @@ export const Clients: React.FC = () => {
   const formatCurrency = (val: number) => {
     return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val);
   };
+  const totalPaid = (viewingClient?.sales ?? []).reduce((cents, sale) =>
+    sale.status === 'COMPLETED' ? cents + Math.round(sale.totalAmount * 100) : cents, 0) / 100;
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-5 lg:space-y-6 max-w-7xl mx-auto">
@@ -216,7 +241,8 @@ export const Clients: React.FC = () => {
                           {cli.name.charAt(0).toUpperCase()}
                         </div>
                         <div>
-                          <p className="font-bold text-slate-800 text-sm">{cli.name}</p>
+                          <button type="button" className="text-left text-sm font-bold text-indigo-700 hover:underline"
+                            onClick={() => handleViewDetails(cli)} disabled={loadingDetails} title="Abrir relatório">{cli.name}</button>
                           {cli.document && (
                             <p className="text-slate-400 text-[11px]">Doc: {cli.document}</p>
                           )}
@@ -384,6 +410,23 @@ export const Clients: React.FC = () => {
             />
           </div>
 
+          <label className="grid gap-1.5 text-xs font-semibold text-slate-700">
+            Indicado por
+            <select className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs"
+              value={formData.referredById} disabled={referrerStatus !== 'ready'}
+              onChange={(event) => setFormData({ ...formData, referredById: event.target.value })}>
+              <option value="">Sem indicação</option>
+              {formData.referredById && !referrerOptions.some(({ id }) => id === formData.referredById) && (
+                <option value={formData.referredById}>Indicação cadastrada</option>
+              )}
+              {referrerOptions.filter(({ id }) => id !== editingClient?.id).map((client) => (
+                <option key={client.id} value={client.id}>{client.name}{client.email ? ` · ${client.email}` : ''}</option>
+              ))}
+            </select>
+            {referrerStatus === 'loading' && <span role="status">Carregando clientes…</span>}
+            {referrerStatus === 'error' && <span role="status">Não foi possível carregar as opções de indicação.</span>}
+          </label>
+
           <div className="mt-6 flex justify-end gap-3 pt-4 border-t border-slate-100">
             <button
               type="button"
@@ -407,32 +450,65 @@ export const Clients: React.FC = () => {
       <Modal
         isOpen={Boolean(viewingClient)}
         onClose={() => setViewingClient(null)}
-        title={`Histórico de Compras - ${viewingClient?.name || ''}`}
+        title={`Relatório de ${viewingClient?.name || ''}`}
         maxWidth="max-w-2xl"
       >
         <div className="space-y-4">
+          {viewingClient && (
+            <section className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <h3 className="mb-3 text-sm font-bold text-slate-900">Dados do cliente</h3>
+              <dl className="grid grid-cols-1 gap-3 break-words text-sm sm:grid-cols-2">
+                {[
+                  ['Telefone', viewingClient.phone],
+                  ['E-mail', viewingClient.email],
+                  ['CPF/CNPJ', viewingClient.document],
+                  ['Endereço', [viewingClient.address, viewingClient.city, viewingClient.state].filter(Boolean).join(', ')],
+                  ['Cadastro', viewingClient.createdAt && new Date(viewingClient.createdAt).toLocaleDateString('pt-BR')],
+                  ['Total em compras pagas', formatCurrency(totalPaid)],
+                  ...(viewingClient.notes ? [['Observações', viewingClient.notes]] : []),
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="text-xs font-semibold text-slate-500">{label}</dt>
+                    <dd className="text-slate-900">{value || '—'}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+          <section className="rounded-xl border border-slate-200 p-4">
+            <h3 className="text-sm font-bold text-slate-900">Clientes indicados</h3>
+            {(viewingClient?.referrals?.length ?? 0) > 0 ? (
+              <ul className="mt-2 space-y-1 text-sm text-slate-700">
+                {viewingClient?.referrals.map((referral) => (
+                  <li key={referral.id}>{referral.name} · {new Date(referral.createdAt).toLocaleDateString('pt-BR')}</li>
+                ))}
+              </ul>
+            ) : <p className="mt-2 text-sm text-slate-600">Nenhuma indicação registrada.</p>}
+          </section>
+          <h3 className="text-sm font-bold text-slate-900">Histórico de compras</h3>
           {(!viewingClient?.sales || viewingClient.sales.length === 0) ? (
             <p className="text-center py-8 text-xs text-slate-400">
               Nenhuma compra registrada para este cliente até o momento.
             </p>
           ) : (
             <div className="space-y-3">
-              {viewingClient.sales.map((sale: any) => (
+              {viewingClient.sales.map((sale) => (
                 <div key={sale.id} className="p-4 bg-slate-50 border border-slate-200 rounded-2xl">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="font-bold text-xs text-indigo-700">Pedido #{sale.saleNumber || 1}</span>
+                    <span className="font-bold text-xs text-indigo-700">{sale.saleNumber == null ? 'Pedido' : `Pedido #${sale.saleNumber}`}</span>
                     <span className="font-extrabold text-sm text-emerald-600">
                       {formatCurrency(sale.totalAmount)}
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500 mb-2">
-                    Vendedor: <strong>{sale.employee?.name}</strong> • Pagamento: {sale.paymentMethod} • Data: {new Date(sale.createdAt).toLocaleDateString('pt-BR')}
+                    {new Date(sale.createdAt).toLocaleString('pt-BR')} · {paymentLabels[sale.paymentMethod] ?? sale.paymentMethod} · {paymentStatuses[sale.status] ?? sale.status}
+                    {sale.employee?.name && ` · Vendedor: ${sale.employee.name}`}
                   </p>
                   <div className="border-t border-slate-200/80 pt-2 space-y-1">
-                    {sale.items?.map((item: any) => (
-                      <div key={item.id} className="flex justify-between text-xs text-slate-600">
-                        <span>{item.quantity}x {item.product?.name}</span>
-                        <span>{formatCurrency(item.subtotal)}</span>
+                    {sale.items?.map((item) => (
+                      <div key={item.id} className="flex justify-between gap-3 text-xs text-slate-600">
+                        <span>{item.quantity}x {item.product?.name ?? 'Produto indisponível'}</span>
+                        <span className="shrink-0">{formatCurrency(item.subtotal)}</span>
                       </div>
                     ))}
                   </div>

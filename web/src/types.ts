@@ -42,10 +42,19 @@ export interface Client {
   city?: string | null;
   state?: string | null;
   notes?: string | null;
+  referredById?: string | null;
   createdAt?: string;
   _count?: {
     sales: number;
   };
+}
+
+export interface ClientReport extends Client {
+  sales: (Pick<Sale, 'id' | 'totalAmount' | 'paymentMethod' | 'status' | 'createdAt' | 'items'> & {
+    saleNumber: number | null;
+    employee?: { name: string } | null;
+  })[];
+  referrals: { id: string; name: string; createdAt: string }[];
 }
 
 export interface SaleItem {

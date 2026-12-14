@@ -3,6 +3,12 @@ import { prisma } from '../lib/prisma';
 import { productDetails } from '../lib/productPricing';
 import type { AuthenticatedRequest } from '../middlewares/auth';
 
+async function validReferrer(referrer: unknown, clientId?: string) {
+  if (referrer == null) return true;
+  if (typeof referrer !== 'string' || referrer === clientId || !/^[a-f\d]{24}$/i.test(referrer)) return false;
+  return Boolean(await prisma.client.findUnique({ where: { id: referrer }, select: { id: true } }));
+}
+
 export const clientController = {
   async list(req: Request, res: Response): Promise<void> {
     try {
@@ -58,7 +64,12 @@ export const clientController = {
         return;
       }
 
-      res.json(client);
+      const referrals = await prisma.client.findMany({
+        where: { referredById: id },
+        select: { id: true, name: true, createdAt: true },
+        orderBy: { createdAt: 'desc' }
+      });
+      res.json({ ...client, referrals });
     } catch (error) {
       console.error('Erro ao buscar cliente:', error);
       res.status(500).json({ error: 'Erro ao buscar cliente' });
@@ -67,10 +78,15 @@ export const clientController = {
 
   async create(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const { name, email, phone, document, address, city, state, notes } = req.body;
+      const { name, email, phone, document, address, city, state, notes, referredById } = req.body;
 
       if (!name || name.trim().length === 0) {
         res.status(400).json({ error: 'Nome do cliente é obrigatório' });
+        return;
+      }
+
+      if (!await validReferrer(referredById)) {
+        res.status(400).json({ error: 'Selecione um cliente válido como indicador' });
         return;
       }
 
@@ -78,6 +94,7 @@ export const clientController = {
         data: {
           name: name.trim(),
           createdById: req.user?.id,
+          referredById,
           email: email ? email.trim() : null,
           phone: phone ? phone.trim() : null,
           document: document ? document.trim() : null,
@@ -98,7 +115,7 @@ export const clientController = {
   async update(req: Request, res: Response): Promise<void> {
     try {
       const { id } = req.params;
-      const { name, email, phone, document, address, city, state, notes } = req.body;
+      const { name, email, phone, document, address, city, state, notes, referredById } = req.body;
 
       const client = await prisma.client.findUnique({ where: { id } });
       if (!client) {
@@ -106,10 +123,16 @@ export const clientController = {
         return;
       }
 
+      if (!await validReferrer(referredById, id)) {
+        res.status(400).json({ error: 'Selecione outro cliente como indicador' });
+        return;
+      }
+
       const updated = await prisma.client.update({
         where: { id },
         data: {
           name: name !== undefined ? name.trim() : client.name,
+          referredById,
           email: email !== undefined ? (email ? email.trim() : null) : client.email,
           phone: phone !== undefined ? (phone ? phone.trim() : null) : client.phone,
           document: document !== undefined ? (document ? document.trim() : null) : client.document,
@@ -139,6 +162,10 @@ export const clientController = {
         return;
       }
 
+      if (await prisma.client.count({ where: { referredById: id } })) {
+        res.status(400).json({ error: 'Este cliente possui indicações registradas' });
+        return;
+      }
       await prisma.client.delete({ where: { id } });
       res.json({ message: 'Cliente removido com sucesso' });
     } catch (error) {
