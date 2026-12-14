@@ -7,11 +7,14 @@ import {
   AlertTriangle, 
   Clock, 
   CheckCircle2,
-  ArrowUpRight
+  ArrowUpRight,
+  Landmark,
+  Boxes
 } from 'lucide-react';
 import { api } from '../services/api';
 import { DashboardStats, Sale } from '../types';
 import { StatCard } from '../components/StatCard';
+import { MonthlySalesChart } from '../components/MonthlySalesChart';
 
 interface DashboardProps {
   onNavigateToTab: (tab: string) => void;
@@ -130,7 +133,21 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
       </div>
 
       {/* Cards de Métricas Principais */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <StatCard
+          title="Saldo em caixa"
+          value={data?.summary.cashBalance == null ? '—' : formatCurrency(data.summary.cashBalance)}
+          subtitle="Recebimentos e entradas menos saídas"
+          icon={Landmark}
+          color="emerald"
+        />
+        <StatCard
+          title="Valor do estoque"
+          value={data?.summary.inventoryValue == null ? '—' : formatCurrency(data.summary.inventoryValue)}
+          subtitle="Quantidade disponível × preço de venda"
+          icon={Boxes}
+          color="purple"
+        />
         <StatCard
           title="Faturamento Hoje"
           value={formatCurrency(data?.summary.revenueToday || 0)}
@@ -163,6 +180,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
           color="purple"
         />
       </div>
+
+      {data?.monthlySales && <MonthlySalesChart months={data.monthlySales} />}
 
       {/* Grid de Seções: Vendas Recentes & Estoque Baixo */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">

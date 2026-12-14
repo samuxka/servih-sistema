@@ -118,11 +118,14 @@ export interface DashboardStats {
     revenueToday: number;
     countSalesToday: number;
     totalRevenue: number;
+    cashBalance?: number;
+    inventoryValue?: number;
     totalSalesCount: number;
     totalEmployees: number;
     totalProducts: number;
     totalClients: number;
   };
   lowStockProducts: Product[];
+  monthlySales?: { month: string; amount: number; count: number }[];
   recentSales: Sale[];
 }

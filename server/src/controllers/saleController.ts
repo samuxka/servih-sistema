@@ -341,26 +341,52 @@ export const saleController = {
   // Estatísticas para o Dashboard Administrativo
   async getDashboardStats(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const today = new Date();
+      const now = new Date();
+      const today = new Date(now);
       today.setHours(0, 0, 0, 0);
 
-      // Total de vendas hoje
-      const salesToday = await prisma.sale.findMany({
-        where: {
-          createdAt: { gte: today }
-        },
-        select: { totalAmount: true }
-      });
+      const months = Array.from({ length: 12 }, (_, index) =>
+        new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11 + index, 1)));
+      const monthly = new Map(months.map((date) => {
+        const month = date.toISOString().slice(0, 7);
+        return [month, { month, cents: 0, count: 0 }];
+      }));
 
-      const revenueToday = salesToday.reduce((acc, s) => acc + s.totalAmount, 0);
-      const countSalesToday = salesToday.length;
+      const [salesToday, salesTotals, received, recentCompleted, manual, stock] = await Promise.all([
+        prisma.sale.aggregate({
+          where: { createdAt: { gte: today } },
+          _sum: { totalAmount: true },
+          _count: true
+        }),
+        prisma.sale.aggregate({ _sum: { totalAmount: true }, _count: true }),
+        prisma.sale.aggregate({ where: { status: 'COMPLETED' }, _sum: { totalAmount: true } }),
+        prisma.sale.findMany({
+          where: { status: 'COMPLETED', createdAt: { gte: months[0], lte: now } },
+          select: { createdAt: true, totalAmount: true }
+        }),
+        prisma.financeTransaction.groupBy({
+          by: ['direction'],
+          where: { date: { lte: now.toISOString().slice(0, 10) } },
+          _sum: { amountCents: true, taxCents: true }
+        }),
+        prisma.product.findMany({ where: { stock: { gt: 0 } }, select: { stock: true, price: true } })
+      ]);
 
-      // Totais gerais
-      const totalSalesCount = await prisma.sale.count();
-      const allSales = await prisma.sale.findMany({
-        select: { totalAmount: true }
-      });
-      const totalRevenue = allSales.reduce((acc, s) => acc + s.totalAmount, 0);
+      for (const sale of recentCompleted) {
+        const bucket = monthly.get(sale.createdAt.toISOString().slice(0, 7));
+        if (bucket) {
+          bucket.cents += Math.round(sale.totalAmount * 100);
+          bucket.count++;
+        }
+      }
+
+      const manualNet = manual.reduce((total, { direction, _sum }) => {
+        if (direction === 'INCOME') return total + (_sum.amountCents ?? 0);
+        if (direction === 'EXPENSE') return total - (_sum.amountCents ?? 0) - (_sum.taxCents ?? 0);
+        return total;
+      }, 0);
+      const cashBalance = (Math.round((received._sum.totalAmount ?? 0) * 100) + manualNet) / 100;
+      const inventoryValue = stock.reduce((total, product) => total + Math.round(product.price * 100) * product.stock, 0) / 100;
 
       const totalEmployees = await prisma.user.count({ where: { active: true } });
       const totalProducts = await prisma.product.count({ where: { active: true } });
@@ -390,14 +416,17 @@ export const saleController = {
 
       res.json({
         summary: {
-          revenueToday: Number(revenueToday.toFixed(2)),
-          countSalesToday,
-          totalRevenue: Number(totalRevenue.toFixed(2)),
-          totalSalesCount,
+          revenueToday: Number((salesToday._sum.totalAmount ?? 0).toFixed(2)),
+          countSalesToday: salesToday._count,
+          totalRevenue: Number((salesTotals._sum.totalAmount ?? 0).toFixed(2)),
+          totalSalesCount: salesTotals._count,
+          cashBalance,
+          inventoryValue,
           totalEmployees,
           totalProducts,
           totalClients
         },
+        monthlySales: [...monthly.values()].map(({ month, cents, count }) => ({ month, amount: cents / 100, count })),
         lowStockProducts,
         recentSales
       });
