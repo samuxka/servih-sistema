@@ -1,7 +1,15 @@
 import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
-import { calculateProductPricing, productDetails } from '../lib/productPricing';
+import { applyProductDefaults, calculateProductPricing, productDetails } from '../lib/productPricing';
+import { getProductDefaults } from '../lib/financeSettings';
 import type { AuthenticatedRequest } from '../middlewares/auth';
+
+async function resolvePricing(input: unknown) {
+  const parsed = calculateProductPricing(input, false);
+  if (!parsed) return null;
+  const defaults = await getProductDefaults();
+  return applyProductDefaults(parsed.pricing, defaults.adjustments, defaults.rbt12Cents);
+}
 
 export const productController = {
   async listPublic(_req: Request, res: Response): Promise<void> {
@@ -102,9 +110,13 @@ export const productController = {
   async create(req: Request, res: Response): Promise<void> {
     try {
       const { name, description, price, pricing, stock, category, sku, imageUrl, images, active } = req.body;
-      const calculated = pricing == null ? null : calculateProductPricing(pricing);
+      const calculated = pricing == null ? null : await resolvePricing(pricing);
       if (pricing != null && !calculated) {
         res.status(400).json({ error: 'Confira o preço de compra e os valores adicionados' });
+        return;
+      }
+      if (calculated && price !== undefined && calculated.price !== Number(price)) {
+        res.status(409).json({ error: 'Os padrões de preço mudaram. Reabra o produto e confira o total.' });
         return;
       }
 
@@ -159,10 +171,14 @@ export const productController = {
     try {
       const { id } = req.params;
       const { name, description, price, pricing, stock, category, sku, imageUrl, images, active } = req.body;
-      const calculated = pricing == null ? null : calculateProductPricing(pricing);
+      const calculated = pricing == null ? null : await resolvePricing(pricing);
       if ((pricing != null && !calculated) || (!calculated && price !== undefined
         && (price === null || !Number.isFinite(Number(price)) || Number(price) < 0))) {
         res.status(400).json({ error: 'Confira o preço de compra e os valores adicionados' });
+        return;
+      }
+      if (calculated && price !== undefined && calculated.price !== Number(price)) {
+        res.status(409).json({ error: 'Os padrões de preço mudaram. Reabra o produto e confira o total.' });
         return;
       }
 

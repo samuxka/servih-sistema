@@ -26,7 +26,7 @@ app.get('/health', (req, res) => {
   res.json({
     status: 'ok',
     system: 'Servih API (Web & Mobile)',
-    features: { finance: true, financeTransactionCategories: true, financePercentageTax: true, productPricing: true, dashboardFinancialMetrics: true, clientReferrals: true },
+    features: { finance: true, financeTransactionCategories: true, financePercentageTax: true, productPricing: true, dashboardFinancialMetrics: true, clientReferrals: true, financeProductDefaults: true },
     timestamp: new Date().toISOString()
   });
 });

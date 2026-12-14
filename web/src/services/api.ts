@@ -1,4 +1,4 @@
-import type { CardFeeSettings, ClientReport, EmployeeReport, FinanceSale, FinanceTransaction, FinanceTransactionData } from '../types';
+import type { CardFeeSettings, ClientReport, EmployeeReport, FinanceSale, FinanceTransaction, FinanceTransactionData, ProductDefaults } from '../types';
 
 const BASE_URL = import.meta.env.VITE_API_URL || 'https://servih-sistema.onrender.com/api';
 
@@ -150,6 +150,9 @@ export const api = {
   getFinanceTransactions: (start: string, end: string) =>
     request<FinanceTransaction[]>(`/finance/transactions${toQueryString({ start, end })}`),
   getFinanceCategories: () => request<string[]>('/finance/transactions/categories'),
+  getProductDefaults: () => request<ProductDefaults>('/finance/product-defaults'),
+  updateProductDefaults: (data: ProductDefaults) => request<ProductDefaults & { updated: number; skipped: number }>(
+    '/finance/product-defaults', { method: 'PUT', body: JSON.stringify(data) }),
   getCardFee: () => request<CardFeeSettings>('/finance/card-fee'),
   updateCardFee: (settings: CardFeeSettings) =>
     request<CardFeeSettings>('/finance/card-fee', { method: 'PUT', body: JSON.stringify(settings) }),

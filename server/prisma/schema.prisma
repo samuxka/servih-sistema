@@ -100,6 +100,8 @@ model FinanceTransaction {
   amountCents Int
   taxCents    Int?
   taxRateBps  Int?
+  paymentStatus String?
+  dueDate       String?
   date        String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -111,6 +113,7 @@ model FinanceSettings {
   id           String @id @map("_id") @db.ObjectId
   cardFeeMode  String
   cardFeeValue Int
+  productDefaults Json?
 }
 
 model SaleItem {

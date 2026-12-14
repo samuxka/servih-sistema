@@ -8,6 +8,7 @@ import { uploadRoutes } from './uploadRoutes';
 import { financeRoutes } from './financeRoutes';
 import { authMiddleware, requireAdmin } from '../middlewares/auth';
 import { getCardFee, setCardFee } from '../lib/financeSettings';
+import { productDefaultsRoutes } from './productDefaultsRoutes';
 
 export const routes = Router();
 
@@ -18,6 +19,7 @@ routes.use('/clients', clientRoutes);
 routes.use('/sales', saleRoutes);
 routes.use('/upload', uploadRoutes);
 routes.use('/finance/transactions', financeRoutes);
+routes.use('/finance/product-defaults', productDefaultsRoutes);
 
 routes.get('/finance/card-fee', authMiddleware, async (_req, res) => {
   try {

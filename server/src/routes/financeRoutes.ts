@@ -13,7 +13,7 @@ function isCalendarDate(value: unknown): value is string {
 }
 
 function transactionData(body: Request['body']) {
-  const { description, direction, amountCents, date, category, taxCents, taxRateBps } = body ?? {};
+  const { description, direction, amountCents, date, category, taxCents, taxRateBps, paymentStatus, dueDate } = body ?? {};
   const name = typeof description === 'string' ? description.trim() : '';
   const categoryName = typeof category === 'string' ? category.trim() : '';
   if (!name || name.length > 200 || (direction !== 'INCOME' && direction !== 'EXPENSE')
@@ -22,6 +22,10 @@ function transactionData(body: Request['body']) {
     || (taxCents != null && (!Number.isInteger(taxCents) || taxCents < 0 || taxCents > 2_147_483_647))
     || (taxRateBps != null && (!Number.isInteger(taxRateBps) || taxRateBps < 0 || taxRateBps > 2_147_483_647))
     || (direction !== 'EXPENSE' && (taxCents > 0 || taxRateBps != null))
+    || (paymentStatus !== undefined && paymentStatus !== 'PAID' && paymentStatus !== 'PENDING')
+    || (direction !== 'EXPENSE' && paymentStatus === 'PENDING')
+    || (dueDate != null && !isCalendarDate(dueDate))
+    || (paymentStatus === 'PENDING' && !dueDate)
     || !isCalendarDate(date)) {
     return null;
   }
@@ -32,7 +36,9 @@ function transactionData(body: Request['body']) {
     description: name, direction, amountCents, date,
     category: category === undefined ? undefined : categoryName || null,
     taxCents: direction === 'EXPENSE' ? calculatedTax : null,
-    taxRateBps: direction === 'EXPENSE' ? (taxRateBps ?? null) : null
+    taxRateBps: direction === 'EXPENSE' ? (taxRateBps ?? null) : null,
+    paymentStatus: direction === 'EXPENSE' ? paymentStatus : null,
+    dueDate: direction === 'EXPENSE' ? dueDate : null
   };
 }
 
@@ -61,7 +67,12 @@ financeRoutes.get('/', async (req, res) => {
   }
   try {
     res.json(await prisma.financeTransaction.findMany({
-      where: { date: { gte: start, lte: end } },
+      where: {
+        OR: [
+          { date: { gte: start, lte: end } },
+          { paymentStatus: 'PENDING', dueDate: { gte: start, lte: end } }
+        ]
+      },
       orderBy: [{ date: 'desc' }, { createdAt: 'desc' }]
     }));
   } catch (error) {

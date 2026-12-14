@@ -1,7 +1,19 @@
 import { prisma } from './prisma';
+import { calculateProductPricing, isValidValue } from './productPricing';
 
-const settingsId = '000000000000000000000001';
+export const settingsId = '000000000000000000000001';
 const disabled = { mode: 'NONE', value: 0 };
+
+export async function getProductDefaults() {
+  const settings = await prisma.financeSettings.findUnique({ where: { id: settingsId }, select: { productDefaults: true } });
+  const defaults = settings?.productDefaults;
+  if (!defaults || typeof defaults !== 'object' || Array.isArray(defaults)) return { rbt12Cents: 0, adjustments: [] };
+  const parsed = calculateProductPricing({ purchaseCostCents: 0, adjustments: defaults.adjustments }, false);
+  return {
+    rbt12Cents: isValidValue(defaults.rbt12Cents) ? defaults.rbt12Cents : 0,
+    adjustments: parsed?.pricing.adjustments ?? [],
+  };
+}
 
 export async function getCardFee() {
   const settings = await prisma.financeSettings.findUnique({ where: { id: settingsId } });

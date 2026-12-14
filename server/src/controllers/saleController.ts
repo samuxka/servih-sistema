@@ -325,7 +325,7 @@ export const saleController = {
           status: true,
           paymentMethod: true,
           totalAmount: true,
-          sale: { select: { saleNumber: true, client: { select: { name: true } } } }
+          sale: { select: { saleNumber: true, client: { select: { name: true } }, employee: { select: { id: true, name: true } } } }
         }
       });
       res.json(entries.map(({ saleId, sale, ...payment }) => ({
@@ -353,7 +353,7 @@ export const saleController = {
         return [month, { month, cents: 0, count: 0 }];
       }));
 
-      const [salesToday, salesTotals, received, recentCompleted, manual, stock] = await Promise.all([
+      const [salesToday, salesTotals, received, recentCompleted, manual, stock, payables] = await Promise.all([
         prisma.sale.aggregate({
           where: { createdAt: { gte: today } },
           _sum: { totalAmount: true },
@@ -367,10 +367,17 @@ export const saleController = {
         }),
         prisma.financeTransaction.groupBy({
           by: ['direction'],
-          where: { date: { lte: now.toISOString().slice(0, 10) } },
+          where: {
+            date: { lte: now.toISOString().slice(0, 10) },
+            OR: [{ paymentStatus: 'PAID' }, { paymentStatus: null }, { paymentStatus: { isSet: false } }]
+          },
           _sum: { amountCents: true, taxCents: true }
         }),
-        prisma.product.findMany({ where: { stock: { gt: 0 } }, select: { stock: true, price: true, pricing: true } })
+        prisma.product.findMany({ where: { stock: { gt: 0 } }, select: { stock: true, price: true, pricing: true } }),
+        prisma.financeTransaction.aggregate({
+          where: { direction: 'EXPENSE', paymentStatus: 'PENDING' },
+          _sum: { amountCents: true, taxCents: true }
+        })
       ]);
 
       for (const sale of recentCompleted) {
@@ -433,6 +440,7 @@ export const saleController = {
           inventoryValue,
           inventoryCost: inventoryCostCents / 100,
           inventoryMissingCost,
+          payableTotal: ((payables._sum.amountCents ?? 0) + (payables._sum.taxCents ?? 0)) / 100,
           totalEmployees,
           totalProducts,
           totalClients

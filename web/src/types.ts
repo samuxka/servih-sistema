@@ -13,9 +13,25 @@ export interface User {
 
 export interface ProductPricing {
   purchaseCostCents: number;
-  adjustments: { name: string; mode: 'FIXED' | 'PERCENT'; value: number }[];
+  adjustments: ProductAdjustment[];
+  excludedDefaults?: string[];
+  rbt12Cents?: number;
+  rbt12Overridden?: boolean;
 }
 
+export interface ProductAdjustment {
+  name: string;
+  mode: 'FIXED' | 'PERCENT';
+  value: number;
+  direction?: 'ADD' | 'DISCOUNT';
+  defaultKey?: string;
+  overridden?: boolean;
+}
+
+export interface ProductDefaults {
+  rbt12Cents: number;
+  adjustments: ProductAdjustment[];
+}
 export interface Product {
   id: string;
   name: string;
@@ -110,6 +126,8 @@ export interface FinanceTransactionData {
   amountCents: number;
   taxCents?: number | null;
   taxRateBps?: number | null;
+  paymentStatus?: 'PAID' | 'PENDING' | null;
+  dueDate?: string | null;
   date: string;
 }
 
@@ -120,6 +138,7 @@ export interface FinanceTransaction extends FinanceTransactionData {
 export type FinanceSale = Pick<Sale, 'id' | 'totalAmount' | 'paymentMethod' | 'status' | 'createdAt'> & {
   saleNumber: number | null;
   client: Pick<Client, 'name'>;
+  employee?: Pick<User, 'id' | 'name'> | null;
 };
 
 export interface DashboardStats {
@@ -131,6 +150,7 @@ export interface DashboardStats {
     inventoryValue?: number;
     inventoryCost?: number;
     inventoryMissingCost?: number;
+    payableTotal?: number;
     totalSalesCount: number;
     totalEmployees: number;
     totalProducts: number;

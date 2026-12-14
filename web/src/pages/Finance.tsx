@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { CircleCheck, Clock, Landmark, RefreshCw, Wallet } from 'lucide-react';
+import { Boxes, CircleCheck, Clock, Landmark, RefreshCw, Wallet } from 'lucide-react';
 import { StatCard } from '../components/StatCard';
 import { FinanceTransactions } from '../components/FinanceTransactions';
 import { CardFeeSettingsForm } from '../components/CardFeeSettingsForm';
+import { ProductDefaultsForm } from '../components/ProductDefaultsForm';
+import { FinanceTrend, type FinanceBucket } from '../components/FinanceTrend';
 import { api } from '../services/api';
-import type { FinanceSale, FinanceTransaction } from '../types';
+import type { DashboardStats, FinanceSale, FinanceTransaction } from '../types';
 
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const paymentLabels: Record<string, string> = {
@@ -36,13 +38,13 @@ export function Finance() {
           </button>
         ))}
       </nav>
-      <div hidden={tab !== 'transactions'}><FinanceOverview /></div>
-      {tab === 'settings' && <CardFeeSettingsForm />}
+      <div hidden={tab !== 'transactions'}><FinanceOverview visible={tab === 'transactions'} /></div>
+      {tab === 'settings' && <><ProductDefaultsForm /><CardFeeSettingsForm /></>}
     </div>
   );
 }
 
-function FinanceOverview() {
+function FinanceOverview({ visible }: { visible: boolean }) {
   const [period, setPeriod] = useState(currentPeriod);
   const [query, setQuery] = useState(period);
   const [sales, setSales] = useState<FinanceSale[] | null>(null);
@@ -50,6 +52,17 @@ function FinanceOverview() {
   const [transactions, setTransactions] = useState<FinanceTransaction[] | null>(null);
   const [transactionError, setTransactionError] = useState('');
   const [transactionRevision, setTransactionRevision] = useState(0);
+  const [summary, setSummary] = useState<DashboardStats['summary'] | null>(null);
+  const [summaryError, setSummaryError] = useState(false);
+
+  useEffect(() => {
+    if (!visible) return;
+    let active = true;
+    setSummaryError(false);
+    api.getDashboardStats().then((data: DashboardStats) => { if (active) setSummary(data.summary); })
+      .catch(() => { if (active) { setSummary(null); setSummaryError(true); } });
+    return () => { active = false; };
+  }, [visible, query, transactionRevision]);
 
   useEffect(() => {
     let active = true;
@@ -84,6 +97,22 @@ function FinanceOverview() {
   };
 
   const receivedByMethod = new Map<string, number>();
+  const sellers = new Map<string, { name: string; count: number; cents: number }>();
+  const startMonth = new Date(query.start.slice(0, 7) + '-01T00:00:00Z');
+  const endMonth = new Date(query.end.slice(0, 7) + '-01T00:00:00Z');
+  const startDay = new Date(query.start + 'T00:00:00Z');
+  const endDay = new Date(query.end + 'T00:00:00Z');
+  const byDay = (endDay.getTime() - startDay.getTime()) / 86_400_000 < 31;
+  const byYear = (endMonth.getUTCFullYear() - startMonth.getUTCFullYear()) * 12 + endMonth.getUTCMonth() - startMonth.getUTCMonth() > 23;
+  const buckets = new Map<string, FinanceBucket>();
+  const bucketKey = (date: string) => date.slice(0, byDay ? 10 : byYear ? 4 : 7);
+  for (const cursor = new Date(byDay ? startDay : startMonth); cursor <= (byDay ? endDay : endMonth);) {
+    const key = bucketKey(cursor.toISOString());
+    buckets.set(key, { key, income: 0, expense: 0 });
+    if (byDay) cursor.setUTCDate(cursor.getUTCDate() + 1);
+    else if (byYear) cursor.setUTCFullYear(cursor.getUTCFullYear() + 1, 0, 1);
+    else cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+  }
   let received = 0;
   let pending = 0;
   for (const sale of sales ?? []) {
@@ -91,13 +120,34 @@ function FinanceOverview() {
     if (sale.status === 'COMPLETED') {
       received += cents;
       receivedByMethod.set(sale.paymentMethod, (receivedByMethod.get(sale.paymentMethod) ?? 0) + cents);
+      if (sale.employee) {
+        const seller = sellers.get(sale.employee.id) ?? { name: sale.employee.name, count: 0, cents: 0 };
+        seller.count++;
+        seller.cents += cents;
+        sellers.set(sale.employee.id, seller);
+      }
+      const localDate = new Date(sale.createdAt).toLocaleDateString('sv-SE');
+      const bucket = buckets.get(bucketKey(localDate));
+      if (bucket) bucket.income += cents;
     } else if (sale.status === 'PENDING_PAYMENT') {
       pending += cents;
     }
   }
 
-  const manualNet = (transactions ?? []).reduce((total, entry) =>
-    total + (entry.direction === 'INCOME' ? entry.amountCents : -entry.amountCents - (entry.taxCents ?? 0)), 0);
+  let manualNet = 0;
+  for (const entry of transactions ?? []) {
+    if (entry.paymentStatus === 'PENDING') continue;
+    const bucket = buckets.get(bucketKey(entry.date));
+    if (entry.direction === 'INCOME') {
+      manualNet += entry.amountCents;
+      if (bucket) bucket.income += entry.amountCents;
+    } else {
+      const expense = entry.amountCents + (entry.taxCents ?? 0);
+      manualNet -= expense;
+      if (bucket) bucket.expense += expense;
+    }
+  }
+  const ranking = [...sellers].sort((a, b) => b[1].cents - a[1].cents || a[1].name.localeCompare(b[1].name, 'pt-BR'));
   const cash = sales && transactions ? currency.format((received + manualNet) / 100) : '—';
 
   const inputClass = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm min-w-0 text-slate-700';
@@ -110,7 +160,15 @@ function FinanceOverview() {
         <StatCard title="Total em vendas" value={sales ? currency.format((received + pending) / 100) : '—'} icon={Wallet} color="blue" />
         <StatCard title="Vendas recebidas" value={sales ? currency.format(received / 100) : '—'} icon={CircleCheck} color="emerald" />
         <StatCard title="A receber" value={sales ? currency.format(pending / 100) : '—'} icon={Clock} color="amber" />
+        <StatCard title="Total a pagar" value={summary?.payableTotal == null ? '—' : currency.format(summary.payableTotal)}
+          subtitle="Todas as saídas pendentes, com impostos" icon={Clock} color="amber" />
+        <StatCard title="Valor investido em estoque" value={summary?.inventoryCost == null ? '—' : currency.format(summary.inventoryCost)}
+          subtitle={summary?.inventoryMissingCost ? `Subtotal · ${summary.inventoryMissingCost} produtos sem custo` : 'Quantidade × preço de compra'}
+          icon={Boxes} color="purple" />
+        <StatCard title="Faturamento potencial do estoque" value={summary?.inventoryValue == null ? '—' : currency.format(summary.inventoryValue)}
+          subtitle="Quantidade × preço de venda" icon={Boxes} color="blue" />
       </div>
+      {summaryError && <p role="alert" className="text-sm text-red-700">Não foi possível carregar o estoque e o total a pagar.</p>}
 
       <form
         className="grid gap-3 sm:flex sm:flex-wrap sm:items-end rounded-xl border border-slate-200 bg-white p-4"
@@ -138,6 +196,23 @@ function FinanceOverview() {
         </button>
       </form>
 
+      {sales && transactions && <FinanceTrend buckets={[...buckets.values()]} />}
+      {sales && (
+        <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+          <h2 className="font-bold text-slate-900">Ranking dos vendedores</h2>
+          <p className="text-xs text-slate-600">Por valor das vendas concluídas no período filtrado.</p>
+          {ranking.length ? (
+            <ol className="mt-3 max-h-80 divide-y divide-slate-100 overflow-y-auto">
+              {ranking.map(([id, seller], index) => (
+                <li key={id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+                  <span><strong className="mr-3 text-indigo-700">{index + 1}º</strong>{seller.name}</span>
+                  <span className="text-slate-600">{seller.count} {seller.count === 1 ? 'venda' : 'vendas'} · <strong>{currency.format(seller.cents / 100)}</strong></span>
+                </li>
+              ))}
+            </ol>
+          ) : <p className="mt-3 text-sm text-slate-600">Nenhuma venda concluída com vendedor identificado.</p>}
+        </section>
+      )}
       <FinanceTransactions
         period={query}
         rows={transactions}

@@ -29,6 +29,8 @@ const statusLabels = {
   PENDING_PAYMENT: 'Pendente',
   CANCELLED: 'Cancelado',
   MANUAL: 'Lançamento manual',
+  EXPENSE_PAID: 'Saída paga',
+  EXPENSE_PENDING: 'A pagar',
 };
 
 interface FinanceTransactionsProps {
@@ -68,7 +70,8 @@ export function FinanceTransactions({ period, rows, sales, loadError, onChanged 
       description: row.description,
       category: row.category || 'Sem categoria',
       type: row.direction === 'INCOME' ? 'Entrada manual' : 'Saída manual',
-      status: 'MANUAL' as const,
+      status: row.direction === 'INCOME' ? 'MANUAL' as const
+        : row.paymentStatus === 'PENDING' ? 'EXPENSE_PENDING' as const : 'EXPENSE_PAID' as const,
       amount: row.direction === 'INCOME' ? row.amountCents / 100 : -(row.amountCents + (row.taxCents ?? 0)) / 100,
       tax: row.direction === 'EXPENSE' ? (row.taxCents ?? 0) : 0,
       taxRateBps: row.taxRateBps,
@@ -109,6 +112,8 @@ export function FinanceTransactions({ period, rows, sales, loadError, onChanged 
       date: draft.date,
       taxCents: draft.taxMode === 'fixed' ? taxInput : null,
       taxRateBps,
+      paymentStatus: draft.direction === 'EXPENSE' ? draft.paymentStatus ?? 'PAID' : undefined,
+      dueDate: draft.direction === 'EXPENSE' ? draft.dueDate || null : null,
       amountCents: baseCents,
     };
     setBusy(true);
@@ -196,7 +201,12 @@ export function FinanceTransactions({ period, rows, sales, loadError, onChanged 
                   <td className="px-5 py-3 break-words max-w-xs">{row.description}</td>
                   <td className="px-5 py-3">{row.category}</td>
                   <td className="px-5 py-3">{row.type}</td>
-                  <td className="px-5 py-3">{statusLabels[row.status]}</td>
+                  <td className="px-5 py-3">
+                    {statusLabels[row.status]}
+                    {row.manual?.dueDate && <span className="block whitespace-nowrap text-xs text-slate-500">
+                      Vence {calendar.format(new Date(row.manual.dueDate + 'T00:00:00'))}
+                    </span>}
+                  </td>
                   <td className="px-5 py-3 text-right whitespace-nowrap tabular-nums">
                     {money.format(row.amount)}
                     {row.tax > 0 && (
@@ -307,8 +317,29 @@ export function FinanceTransactions({ period, rows, sales, loadError, onChanged 
                 </p>
               </fieldset>
             )}
+            {draft.direction === 'EXPENSE' && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="grid gap-1 text-sm font-medium">
+                  Situação do pagamento
+                  <select className={input} value={draft.paymentStatus ?? 'PAID'}
+                    onChange={(event) => {
+                      const status = event.target.value === 'PENDING' ? 'PENDING' : 'PAID';
+                      setDraft({ ...draft, paymentStatus: status,
+                        date: status === 'PAID' && draft.paymentStatus === 'PENDING' ? new Date().toLocaleDateString('sv-SE') : draft.date });
+                    }}>
+                    <option value="PAID">Pago</option>
+                    <option value="PENDING">Pendente</option>
+                  </select>
+                </label>
+                <label className="grid gap-1 text-sm font-medium">
+                  Vencimento
+                  <input type="date" className={input} value={draft.dueDate ?? ''} required={draft.paymentStatus === 'PENDING'}
+                    onChange={(event) => setDraft({ ...draft, dueDate: event.target.value })} />
+                </label>
+              </div>
+            )}
             <label className="grid gap-1 text-sm font-medium">
-              Data
+              {draft.direction === 'EXPENSE' && draft.paymentStatus !== 'PENDING' ? 'Data do pagamento' : 'Data do lançamento'}
               <input required type="date" className={input} value={draft.date}
                 onChange={(event) => setDraft({ ...draft, date: event.target.value })} />
             </label>

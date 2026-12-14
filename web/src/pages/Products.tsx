@@ -75,9 +75,19 @@ export const Products: React.FC = () => {
     return () => clearTimeout(timer);
   }, [search, selectedCategory]);
 
-  const handleOpenCreate = () => {
+  const loadPricingDefaults = async () => {
+    const defaults = await api.getProductDefaults();
+    setPricing({ ...pricingDraft({ purchaseCostCents: 0, ...defaults }), purchaseCost: '' });
+  };
+
+  const handleOpenCreate = async () => {
+    try {
+      await loadPricingDefaults();
+    } catch {
+      alert('Não foi possível carregar os padrões de preço. Tente novamente.');
+      return;
+    }
     setEditingProduct(null);
-    setPricing(pricingDraft());
     setFormData({
       name: '',
       description: '',
@@ -373,7 +383,7 @@ export const Products: React.FC = () => {
                 className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-indigo-500"
               />
               <button type="button" className="inline-flex items-center gap-1 text-sm font-semibold text-indigo-700"
-                onClick={() => setPricing(pricingDraft())}>
+                onClick={() => { loadPricingDefaults().catch(() => setFormError('Não foi possível carregar os padrões de preço.')); }}>
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 Compor preço de venda
               </button>
