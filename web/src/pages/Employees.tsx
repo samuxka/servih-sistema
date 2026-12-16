@@ -37,6 +37,7 @@ export const Employees: React.FC = () => {
     password: '',
     role: 'EMPLOYEE',
     phone: '',
+    cpf: '',
     active: true
   });
   const [isSaving, setIsSaving] = useState(false);
@@ -78,6 +79,7 @@ export const Employees: React.FC = () => {
       password: '',
       role: 'EMPLOYEE',
       phone: '',
+      cpf: '',
       active: true
     });
     setFormError('');
@@ -92,6 +94,7 @@ export const Employees: React.FC = () => {
       password: '', // Deixa vazio para não alterar caso não queira
       role: emp.role,
       phone: emp.phone || '',
+      cpf: emp.cpf || '',
       active: emp.active
     });
     setFormError('');
@@ -322,6 +325,12 @@ export const Employees: React.FC = () => {
         title={editingEmployee ? 'Editar Funcionário' : 'Novo Funcionário'}
       >
         <form onSubmit={handleSubmit} className="space-y-4">
+          <label className="grid gap-1 text-xs font-semibold text-slate-700">
+            CPF
+            <input type="text" inputMode="numeric" maxLength={14} placeholder="000.000.000-00"
+              value={formData.cpf} onChange={(event) => setFormData({ ...formData, cpf: event.target.value })}
+              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+          </label>
           {formError && (
             <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-xs">
               {formError}

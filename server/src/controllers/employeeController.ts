@@ -1,6 +1,14 @@
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../lib/prisma';
+import type { AuthenticatedRequest } from '../middlewares/auth';
+
+function normalizeCpf(value: unknown) {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  if (typeof value !== 'string' || !/^(\d{11}|\d{3}\.\d{3}\.\d{3}-\d{2})$/.test(value.trim())) return false;
+  return value.replace(/\D/g, '');
+}
 
 export const employeeController = {
   async getReport(req: Request, res: Response): Promise<void> {
@@ -62,7 +70,7 @@ export const employeeController = {
     }
   },
 
-  async list(req: Request, res: Response): Promise<void> {
+  async list(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const { search, role } = req.query;
 
@@ -88,6 +96,7 @@ export const employeeController = {
           email: true,
           role: true,
           phone: true,
+          cpf: req.user?.role === 'ADMIN',
           active: true,
           createdAt: true,
           _count: {
@@ -140,6 +149,11 @@ export const employeeController = {
   async create(req: Request, res: Response): Promise<void> {
     try {
       const { name, email, password, role, phone, active } = req.body;
+      const cpf = normalizeCpf(req.body.cpf);
+      if (cpf === false) {
+        res.status(400).json({ error: 'Informe um CPF com 11 dígitos' });
+        return;
+      }
 
       if (!name || !email || !password) {
         res.status(400).json({ error: 'Nome, e-mail e senha são obrigatórios' });
@@ -164,6 +178,7 @@ export const employeeController = {
           password: hashedPassword,
           role: role || 'EMPLOYEE',
           phone: phone || null,
+          cpf,
           active: active !== undefined ? Boolean(active) : true
         },
         select: {
@@ -188,6 +203,11 @@ export const employeeController = {
     try {
       const { id } = req.params;
       const { name, email, password, role, phone, active } = req.body;
+      const cpf = normalizeCpf(req.body.cpf);
+      if (cpf === false) {
+        res.status(400).json({ error: 'Informe um CPF com 11 dígitos' });
+        return;
+      }
 
       const employee = await prisma.user.findUnique({ where: { id } });
       if (!employee) {
@@ -198,6 +218,7 @@ export const employeeController = {
       const dataToUpdate: any = {};
       if (name) dataToUpdate.name = name;
       if (phone !== undefined) dataToUpdate.phone = phone;
+      if (cpf !== undefined) dataToUpdate.cpf = cpf;
       if (role) dataToUpdate.role = role;
       if (active !== undefined) dataToUpdate.active = Boolean(active);
 

@@ -1,8 +1,8 @@
 import { Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { AuthenticatedRequest } from '../middlewares/auth';
-import { calculateCardFee, getCardFee, isCardPayment } from '../lib/financeSettings';
-import { productDetails } from '../lib/productPricing';
+import { calculateCardFee, getCardFee, getProductDefaults, isCardPayment } from '../lib/financeSettings';
+import { calculateProductPricing, productDetails } from '../lib/productPricing';
 
 export const saleController = {
   // Criar nova venda (usado pelo App Mobile e Web)
@@ -376,7 +376,7 @@ export const saleController = {
         return [month, { month, cents: 0, count: 0 }];
       }));
 
-      const [salesToday, salesTotals, received, recentCompleted, manual, stock, payables] = await Promise.all([
+      const [salesToday, salesTotals, received, recentCompleted, manual, stock, payables, defaults] = await Promise.all([
         prisma.sale.aggregate({
           where: { createdAt: { gte: today } },
           _sum: { totalAmount: true },
@@ -400,7 +400,8 @@ export const saleController = {
         prisma.financeTransaction.aggregate({
           where: { direction: 'EXPENSE', paymentStatus: 'PENDING' },
           _sum: { amountCents: true, taxCents: true }
-        })
+        }),
+        getProductDefaults()
       ]);
 
       for (const sale of recentCompleted) {
@@ -420,11 +421,23 @@ export const saleController = {
       const inventoryValue = stock.reduce((total, product) => total + Math.round(product.price * 100) * product.stock, 0) / 100;
       let inventoryCostCents = 0;
       let inventoryMissingCost = 0;
+      const customAdjustments = defaults.adjustments.filter(({ defaultKey }) => defaultKey?.startsWith('custom-'));
+      const inventoryAdjustments = customAdjustments.map((entry) => ({ key: entry.defaultKey!, name: entry.name, cents: 0 }));
       for (const product of stock) {
         const pricing = product.pricing;
         const cost = pricing && typeof pricing === 'object' && !Array.isArray(pricing) ? pricing.purchaseCostCents : null;
         if (typeof cost === 'number' && Number.isInteger(cost) && cost >= 0) inventoryCostCents += cost * product.stock;
         else inventoryMissingCost++;
+        const composition = calculateProductPricing(pricing)?.pricing;
+        if (!composition) continue;
+        for (const metric of inventoryAdjustments) {
+          const entry = composition.adjustments.find((adjustment) => adjustment.defaultKey === metric.key)
+            ?? composition.adjustments.find((adjustment) => !adjustment.defaultKey &&
+              adjustment.name.toLocaleLowerCase('pt-BR') === metric.name.toLocaleLowerCase('pt-BR'));
+          if (!entry || composition.excludedDefaults.includes(metric.key)) continue;
+          const amount = entry.mode === 'FIXED' ? entry.value : Math.round(composition.purchaseCostCents * entry.value / 10_000);
+          metric.cents += (entry.direction === 'DISCOUNT' ? -amount : amount) * product.stock;
+        }
       }
 
       const totalEmployees = await prisma.user.count({ where: { active: true } });
@@ -463,6 +476,7 @@ export const saleController = {
           inventoryValue,
           inventoryCost: inventoryCostCents / 100,
           inventoryMissingCost,
+          inventoryAdjustments,
           payableTotal: ((payables._sum.amountCents ?? 0) + (payables._sum.taxCents ?? 0)) / 100,
           totalEmployees,
           totalProducts,

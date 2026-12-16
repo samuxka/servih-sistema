@@ -4,6 +4,7 @@ export interface User {
   email: string;
   role: 'ADMIN' | 'EMPLOYEE';
   phone?: string | null;
+  cpf?: string | null;
   active: boolean;
   createdAt?: string;
   _count?: {
@@ -151,6 +152,7 @@ export interface DashboardStats {
     inventoryCost?: number;
     inventoryMissingCost?: number;
     payableTotal?: number;
+    inventoryAdjustments?: { key: string; name: string; cents: number }[];
     totalSalesCount: number;
     totalEmployees: number;
     totalProducts: number;

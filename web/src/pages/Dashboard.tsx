@@ -15,6 +15,7 @@ import { api } from '../services/api';
 import { DashboardStats, Sale } from '../types';
 import { StatCard } from '../components/StatCard';
 import { MonthlySalesChart } from '../components/MonthlySalesChart';
+import { InventoryAdjustmentCards } from '../components/InventoryAdjustmentCards';
 
 interface DashboardProps {
   onNavigateToTab: (tab: string) => void;
@@ -190,6 +191,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
         />
       </div>
 
+      <InventoryAdjustmentCards adjustments={data?.summary.inventoryAdjustments} />
       {data?.monthlySales && <MonthlySalesChart months={data.monthlySales} />}
 
       {/* Grid de Seções: Vendas Recentes & Estoque Baixo */}

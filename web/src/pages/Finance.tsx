@@ -5,6 +5,7 @@ import { FinanceTransactions } from '../components/FinanceTransactions';
 import { CardFeeSettingsForm } from '../components/CardFeeSettingsForm';
 import { ProductDefaultsForm } from '../components/ProductDefaultsForm';
 import { FinanceTrend, type FinanceBucket } from '../components/FinanceTrend';
+import { InventoryAdjustmentCards } from '../components/InventoryAdjustmentCards';
 import { api } from '../services/api';
 import type { DashboardStats, FinanceSale, FinanceTransaction } from '../types';
 
@@ -15,14 +16,18 @@ const paymentLabels: Record<string, string> = {
   CARTAO_CREDITO: 'Cartão de crédito',
   CARTAO_DEBITO: 'Cartão de débito',
 };
-function currentPeriod() {
+const firstDate = '0001-01-01';
+const shortcuts = [['day', 'Dia'], ['week', 'Semana'], ['month', 'Mês'], ['year', 'Ano'], ['all', 'Todo o período']] as const;
+type Shortcut = typeof shortcuts[number][0];
+
+function currentPeriod(shortcut: Shortcut = 'all') {
   const today = new Date();
-  const end = [
-    today.getFullYear(),
-    String(today.getMonth() + 1).padStart(2, '0'),
-    String(today.getDate()).padStart(2, '0'),
-  ].join('-');
-  return { start: end.slice(0, 7) + '-01', end };
+  const end = today.toLocaleDateString('sv-SE');
+  if (shortcut === 'all') return { start: firstDate, end };
+  if (shortcut === 'week') today.setDate(today.getDate() - 6);
+  if (shortcut === 'month') today.setDate(1);
+  if (shortcut === 'year') today.setMonth(0, 1);
+  return { start: today.toLocaleDateString('sv-SE'), end };
 }
 
 export function Finance() {
@@ -45,7 +50,8 @@ export function Finance() {
 }
 
 function FinanceOverview({ visible }: { visible: boolean }) {
-  const [period, setPeriod] = useState(currentPeriod);
+  const [period, setPeriod] = useState(() => currentPeriod());
+  const [activeShortcut, setActiveShortcut] = useState<Shortcut | null>('all');
   const [query, setQuery] = useState(period);
   const [sales, setSales] = useState<FinanceSale[] | null>(null);
   const [error, setError] = useState('');
@@ -98,9 +104,13 @@ function FinanceOverview({ visible }: { visible: boolean }) {
 
   const receivedByMethod = new Map<string, number>();
   const sellers = new Map<string, { name: string; count: number; cents: number }>();
-  const startMonth = new Date(query.start.slice(0, 7) + '-01T00:00:00Z');
+  const chartStart = query.start === firstDate
+    ? [...(sales ?? []).map(({ createdAt }) => new Date(createdAt).toLocaleDateString('sv-SE')),
+      ...(transactions ?? []).map(({ date }) => date)].reduce((earliest, date) => date < earliest ? date : earliest, query.end)
+    : query.start;
+  const startMonth = new Date(chartStart.slice(0, 7) + '-01T00:00:00Z');
   const endMonth = new Date(query.end.slice(0, 7) + '-01T00:00:00Z');
-  const startDay = new Date(query.start + 'T00:00:00Z');
+  const startDay = new Date(chartStart + 'T00:00:00Z');
   const endDay = new Date(query.end + 'T00:00:00Z');
   const byDay = (endDay.getTime() - startDay.getTime()) / 86_400_000 < 31;
   const byYear = (endMonth.getUTCFullYear() - startMonth.getUTCFullYear()) * 12 + endMonth.getUTCMonth() - startMonth.getUTCMonth() > 23;
@@ -170,16 +180,30 @@ function FinanceOverview({ visible }: { visible: boolean }) {
       </div>
       {summaryError && <p role="alert" className="text-sm text-red-700">Não foi possível carregar o estoque e o total a pagar.</p>}
 
+      <InventoryAdjustmentCards adjustments={summary?.inventoryAdjustments} />
+      <div className="flex flex-wrap gap-2" aria-label="Períodos predefinidos">
+        {shortcuts.map(([key, label]) => (
+          <button key={key} type="button" aria-pressed={activeShortcut === key}
+            className={buttonClass + (activeShortcut === key ? ' bg-indigo-600 text-white' : ' bg-white text-slate-700 border border-slate-200')}
+            onClick={() => {
+              const next = currentPeriod(key);
+              setActiveShortcut(key);
+              setPeriod(next);
+              refresh(next);
+            }}>{label}</button>
+        ))}
+      </div>
       <form
         className="grid gap-3 sm:flex sm:flex-wrap sm:items-end rounded-xl border border-slate-200 bg-white p-4"
         onSubmit={(event) => {
           event.preventDefault();
+          setActiveShortcut(null);
           refresh(period);
         }}
       >
         <label className="grid gap-1 text-xs font-semibold text-slate-600">
           Data inicial
-          <input type="date" required className={inputClass} value={period.start} max={period.end}
+          <input type="date" required className={inputClass} value={period.start === firstDate ? '' : period.start} max={period.end}
             onChange={(event) => setPeriod({ ...period, start: event.target.value })} />
         </label>
         <label className="grid gap-1 text-xs font-semibold text-slate-600">
