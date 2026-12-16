@@ -89,6 +89,13 @@ export const mobileApi = {
     }, false),
 
   me: (signal: AbortSignal) => request<User>('/auth/me', { signal }),
+  getMyMonthlyCommission: (signal?: AbortSignal) => request<{
+    month: string;
+    salesCount: number;
+    commissionBps: number | null;
+    commissionBaseCents: number;
+    commissionCents: number | null;
+  }>('/employees/me/commission', { signal }),
 
   // Produtos (Catálogo)
   getProducts: (search?: string, category?: string) => {

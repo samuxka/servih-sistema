@@ -134,6 +134,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           </View>
         </TouchableOpacity>
 
+        <TouchableOpacity style={styles.historyButton} onPress={() => navigation.navigate('Finance')}
+          accessibilityRole="button" activeOpacity={0.85}>
+          <View style={styles.saleButtonContent}>
+            <View style={styles.historyIconBox}>
+              <Text style={styles.historyIconText}>$</Text>
+            </View>
+            <View style={styles.saleTextContainer}>
+              <Text style={styles.historyButtonTitle}>Financeiro</Text>
+              <Text style={styles.historyButtonSubtitle}>Veja sua comissão do mês</Text>
+            </View>
+          </View>
+        </TouchableOpacity>
+
         {/* Dica Informativa */}
         <View style={styles.infoBox}>
           <Text style={styles.infoTitle}>Sincronização ao Vivo</Text>

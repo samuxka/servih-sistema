@@ -10,7 +10,51 @@ function normalizeCpf(value: unknown) {
   return value.replace(/\D/g, '');
 }
 
+function commissionAmounts(totalCents: number, cardFees: number, commissionBps: number | null) {
+  const commissionBaseCents = Math.max(0, totalCents - cardFees);
+  return {
+    commissionBps, commissionBaseCents,
+    commissionCents: commissionBps == null ? null : Math.round(commissionBaseCents * commissionBps / 10_000)
+  };
+}
+
 export const employeeController = {
+  async getMyMonthlyCommission(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const employeeId = req.user?.id;
+    if (!employeeId) {
+      res.status(401).json({ error: 'Funcionário não identificado' });
+      return;
+    }
+
+    try {
+      const now = new Date();
+      const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+      const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+      const [employee, sales] = await Promise.all([
+        prisma.user.findUnique({ where: { id: employeeId }, select: { commissionBps: true, active: true } }),
+        prisma.sale.aggregate({
+          where: { employeeId, status: 'COMPLETED', createdAt: { gte: start, lt: end } },
+          _sum: { totalAmount: true, cardFeeCents: true },
+          _count: true
+        })
+      ]);
+      if (!employee?.active) {
+        res.status(403).json({ error: 'Funcionário sem acesso ao financeiro' });
+        return;
+      }
+
+      const totalCents = Math.round((sales._sum.totalAmount ?? 0) * 100);
+      res.json({
+        month: start.toISOString().slice(0, 7),
+        salesCount: sales._count,
+        ...commissionAmounts(totalCents, sales._sum.cardFeeCents ?? 0, employee.commissionBps)
+      });
+    } catch (error) {
+      console.error('Erro ao carregar comissão do mês:', error);
+      res.status(500).json({ error: 'Não foi possível carregar a comissão do mês' });
+    }
+  },
+
   async getReport(req: Request, res: Response): Promise<void> {
     try {
       const { id } = req.params;
@@ -39,11 +83,8 @@ export const employeeController = {
         cardFees += sale._sum.cardFeeCents ?? 0;
       }
       const totalCents = payments.cash + payments.card + payments.pix + payments.other;
-      const commissionBps = employee.commissionBps;
-      const commissionBaseCents = Math.max(0, totalCents - cardFees);
       res.json({
-        totalCents, payments, clients, commissionBps, commissionBaseCents,
-        commissionCents: commissionBps == null ? null : Math.round(commissionBaseCents * commissionBps / 10_000)
+        totalCents, payments, clients, ...commissionAmounts(totalCents, cardFees, employee.commissionBps)
       });
     } catch (error) {
       console.error('Erro ao carregar relatório do funcionário:', error);

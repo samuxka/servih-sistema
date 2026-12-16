@@ -9,6 +9,9 @@ import { CatalogScreen } from './src/screens/CatalogScreen';
 import { ProductDetailScreen } from './src/screens/ProductDetailScreen';
 import { SaleScreen } from './src/screens/SaleScreen';
 import { HistoryScreen } from './src/screens/HistoryScreen';
+import { SellerFinanceScreen } from './src/screens/SellerFinanceScreen';
+
+type Screen = 'Home' | 'Catalog' | 'ProductDetail' | 'Sale' | 'History' | 'Finance';
 
 function RootNavigator() {
   const { user, loading } = useAuth();
@@ -25,12 +28,12 @@ function RootNavigator() {
 }
 
 function SignedInNavigator() {
-  const [currentScreen, setCurrentScreen] = useState<'Home' | 'Catalog' | 'ProductDetail' | 'Sale' | 'History'>('Home');
+  const [currentScreen, setCurrentScreen] = useState<Screen>('Home');
   const [routeParams, setRouteParams] = useState<any>({});
-  const [screenHistory, setScreenHistory] = useState<('Home' | 'Catalog' | 'ProductDetail' | 'Sale' | 'History')[]>(['Home']);
+  const [screenHistory, setScreenHistory] = useState<Screen[]>(['Home']);
 
   const navigation = {
-    navigate: (screen: 'Home' | 'Catalog' | 'ProductDetail' | 'Sale' | 'History', params?: any) => {
+    navigate: (screen: Screen, params?: any) => {
       setRouteParams(params || {});
       setScreenHistory((prev) => [...prev, screen]);
       setCurrentScreen(screen);
@@ -62,6 +65,7 @@ function SignedInNavigator() {
         <SaleScreen navigation={navigation} route={{ params: routeParams }} />
       )}
       {currentScreen === 'History' && <HistoryScreen navigation={navigation} />}
+      {currentScreen === 'Finance' && <SellerFinanceScreen onBack={navigation.goBack} />}
       <StatusBar style="light" />
     </View>
   );
