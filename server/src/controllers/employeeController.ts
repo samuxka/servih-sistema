@@ -10,6 +10,12 @@ function normalizeCpf(value: unknown) {
   return value.replace(/\D/g, '');
 }
 
+function normalizeAddress(value: unknown) {
+  if (value === undefined || value === null) return value;
+  if (typeof value !== 'string' || value.trim().length > 300) return false;
+  return value.trim() || null;
+}
+
 function commissionAmounts(totalCents: number, cardFees: number, commissionBps: number | null) {
   const commissionBaseCents = Math.max(0, totalCents - cardFees);
   return {
@@ -138,6 +144,7 @@ export const employeeController = {
           role: true,
           phone: true,
           cpf: req.user?.role === 'ADMIN',
+          address: req.user?.role === 'ADMIN',
           active: true,
           createdAt: true,
           _count: {
@@ -154,7 +161,7 @@ export const employeeController = {
     }
   },
 
-  async getById(req: Request, res: Response): Promise<void> {
+  async getById(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const { id } = req.params;
       const employee = await prisma.user.findUnique({
@@ -165,6 +172,7 @@ export const employeeController = {
           email: true,
           role: true,
           phone: true,
+          address: req.user?.role === 'ADMIN',
           active: true,
           createdAt: true,
           sales: {
@@ -191,6 +199,11 @@ export const employeeController = {
     try {
       const { name, email, password, role, phone, active } = req.body;
       const cpf = normalizeCpf(req.body.cpf);
+      const address = normalizeAddress(req.body.address);
+      if (address === false) {
+        res.status(400).json({ error: 'Informe uma morada com até 300 caracteres' });
+        return;
+      }
       if (cpf === false) {
         res.status(400).json({ error: 'Informe um CPF com 11 dígitos' });
         return;
@@ -220,6 +233,7 @@ export const employeeController = {
           role: role || 'EMPLOYEE',
           phone: phone || null,
           cpf,
+          address,
           active: active !== undefined ? Boolean(active) : true
         },
         select: {
@@ -245,6 +259,11 @@ export const employeeController = {
       const { id } = req.params;
       const { name, email, password, role, phone, active } = req.body;
       const cpf = normalizeCpf(req.body.cpf);
+      const address = normalizeAddress(req.body.address);
+      if (address === false) {
+        res.status(400).json({ error: 'Informe uma morada com até 300 caracteres' });
+        return;
+      }
       if (cpf === false) {
         res.status(400).json({ error: 'Informe um CPF com 11 dígitos' });
         return;
@@ -260,6 +279,7 @@ export const employeeController = {
       if (name) dataToUpdate.name = name;
       if (phone !== undefined) dataToUpdate.phone = phone;
       if (cpf !== undefined) dataToUpdate.cpf = cpf;
+      if (address !== undefined) dataToUpdate.address = address;
       if (role) dataToUpdate.role = role;
       if (active !== undefined) dataToUpdate.active = Boolean(active);
 

@@ -5,6 +5,7 @@ export interface User {
   role: 'ADMIN' | 'EMPLOYEE';
   phone?: string | null;
   cpf?: string | null;
+  address?: string | null;
   active: boolean;
   createdAt?: string;
   _count?: {

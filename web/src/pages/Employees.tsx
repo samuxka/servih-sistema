@@ -38,6 +38,7 @@ export const Employees: React.FC = () => {
     role: 'EMPLOYEE',
     phone: '',
     cpf: '',
+    address: '',
     active: true
   });
   const [isSaving, setIsSaving] = useState(false);
@@ -80,6 +81,7 @@ export const Employees: React.FC = () => {
       role: 'EMPLOYEE',
       phone: '',
       cpf: '',
+      address: '',
       active: true
     });
     setFormError('');
@@ -95,6 +97,7 @@ export const Employees: React.FC = () => {
       role: emp.role,
       phone: emp.phone || '',
       cpf: emp.cpf || '',
+      address: emp.address || '',
       active: emp.active
     });
     setFormError('');
@@ -325,6 +328,13 @@ export const Employees: React.FC = () => {
         title={editingEmployee ? 'Editar Funcionário' : 'Novo Funcionário'}
       >
         <form onSubmit={handleSubmit} className="space-y-4">
+          <label className="grid gap-1 text-xs font-semibold text-slate-700">
+            Morada
+            <input type="text" autoComplete="street-address" maxLength={300}
+              value={formData.address} onChange={(event) => setFormData({ ...formData, address: event.target.value })}
+              placeholder="Rua, número, código postal e localidade"
+              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+          </label>
           <label className="grid gap-1 text-xs font-semibold text-slate-700">
             CPF
             <input type="text" inputMode="numeric" maxLength={14} placeholder="000.000.000-00"
