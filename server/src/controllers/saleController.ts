@@ -3,6 +3,19 @@ import { prisma } from '../lib/prisma';
 import { AuthenticatedRequest } from '../middlewares/auth';
 import { calculateCardFee, getCardFee, getProductDefaults, isCardPayment } from '../lib/financeSettings';
 import { calculateProductPricing, productDetails } from '../lib/productPricing';
+import { clientVisibility } from '../lib/clientVisibility';
+
+async function retryTransaction<T>(operation: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      if (attempt >= 4 || (code !== 'P2034' && code !== 'P2002')) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 20 * (attempt + 1)));
+    }
+  }
+}
 
 export const saleController = {
   // Criar nova venda (usado pelo App Mobile e Web)
@@ -29,7 +42,22 @@ export const saleController = {
       }
 
       // 1. Pré-busca de todos os produtos envolvidos FORA da transação (reduz latência de rede no Atlas)
-      const productIds = items.map((i: any) => String(i.productId));
+      const quantities = new Map<string, number>();
+      for (const item of items) {
+        if (!item || typeof item.productId !== 'string' || !/^[a-f\d]{24}$/i.test(item.productId)
+          || !Number.isSafeInteger(item.quantity) || item.quantity <= 0) {
+          res.status(400).json({ error: 'Produto ou quantidade inválida' });
+          return;
+        }
+        const quantity = (quantities.get(item.productId) ?? 0) + item.quantity;
+        if (quantity > 2_147_483_647) {
+          res.status(400).json({ error: 'Quantidade excede o limite permitido' });
+          return;
+        }
+        quantities.set(item.productId, quantity);
+      }
+      const normalizedItems = [...quantities].map(([productId, quantity]) => ({ productId, quantity }));
+      const productIds = normalizedItems.map((item) => item.productId);
       const existingProducts = await prisma.product.findMany({
         where: { id: { in: productIds } }
       });
@@ -44,7 +72,7 @@ export const saleController = {
         subtotal: number;
       }[] = [];
 
-      for (const item of items) {
+      for (const item of normalizedItems) {
         const product = productMap.get(item.productId);
         if (!product) {
           res.status(400).json({ error: `Produto com ID ${item.productId} não encontrado` });
@@ -54,7 +82,7 @@ export const saleController = {
           res.status(400).json({ error: `O produto "${product.name}" está inativo` });
           return;
         }
-        const quantity = Number(item.quantity) || 1;
+        const quantity = item.quantity;
         if (quantity <= 0) {
           res.status(400).json({ error: `Quantidade inválida para o produto "${product.name}"` });
           return;
@@ -90,9 +118,17 @@ export const saleController = {
       }
 
       // 3. Transação atômica rápida com timeout estendido para conexões remotas (ex: MongoDB Atlas)
-      const result = await prisma.$transaction(
+      const result = await retryTransaction(() => prisma.$transaction(
         async (tx) => {
           let finalClientId = clientId;
+
+          if (finalClientId) {
+            const client = await tx.client.findFirst({
+              where: { id: finalClientId, ...clientVisibility(req.user) },
+              select: { id: true }
+            });
+            if (!client) throw new Error('Cliente não encontrado ou sem acesso');
+          }
 
           // Se enviou dados para criar cliente na hora
           if (!finalClientId && newClient && newClient.name) {
@@ -113,20 +149,25 @@ export const saleController = {
             throw new Error('Cliente não selecionado ou dados do novo cliente incompletos');
           }
 
-          // Abater estoque em paralelo
-          await Promise.all(
-            saleItemsToCreate.map((item) =>
-              tx.product.update({
-                where: { id: item.productId },
-                data: {
-                  stock: { decrement: item.quantity }
-                }
-              })
-            )
-          );
+          for (const item of saleItemsToCreate) {
+            const result = await tx.product.updateMany({
+              where: { id: item.productId, active: true, stock: { gte: item.quantity } },
+              data: { stock: { decrement: item.quantity } }
+            });
+            if (result.count !== 1) throw new Error('Estoque insuficiente ou produto indisponível');
+          }
 
-          const currentSalesCount = await tx.sale.count();
-          const saleNumber = currentSalesCount + 1;
+          const counterId = '000000000000000000000002';
+          const existingCounter = await tx.counter.findUnique({ where: { id: counterId } });
+          const lastSale = existingCounter ? null : await tx.sale.findFirst({
+            orderBy: { saleNumber: 'desc' }, select: { saleNumber: true }
+          });
+          const counter = await tx.counter.upsert({
+            where: { id: counterId },
+            create: { id: counterId, value: (lastSale?.saleNumber ?? 0) + 1 },
+            update: { value: { increment: 1 } }
+          });
+          const saleNumber = counter.value;
           const createdAt = new Date();
           const payment = {
             totalAmount: totalCents / 100,
@@ -168,7 +209,7 @@ export const saleController = {
           maxWait: 10000, // Tempo máximo aguardando início da transação (10s)
           timeout: 20000, // Timeout para execução interativa no Atlas (20s)
         }
-      );
+      ));
 
       res.status(201).json(result);
     } catch (error: any) {
@@ -185,8 +226,10 @@ export const saleController = {
       const empIdStr = employeeId && String(employeeId) !== 'undefined' && String(employeeId).trim() !== '' ? String(employeeId).trim() : null;
       const cliIdStr = clientId && String(clientId) !== 'undefined' && String(clientId).trim() !== '' ? String(clientId).trim() : null;
 
-      const where: any = {};
-      if (empIdStr) where.employeeId = empIdStr;
+      const where: any = req.user?.role === 'ADMIN'
+        ? {}
+        : { employeeId: req.user?.id, client: { is: clientVisibility(req.user) } };
+      if (empIdStr && req.user?.role === 'ADMIN') where.employeeId = empIdStr;
       if (cliIdStr) where.clientId = cliIdStr;
 
       if (startDate || endDate) {
@@ -195,7 +238,6 @@ export const saleController = {
         if (endDate) where.createdAt.lte = new Date(String(endDate));
       }
 
-      // Se usuário for funcionário comum (não admin), pode ver as vendas dele ou todas
       const take = limit ? Number(limit) : 50;
 
       const sales = await prisma.sale.findMany({
@@ -225,8 +267,12 @@ export const saleController = {
     try {
       const { id } = req.params;
 
-      const sale = await prisma.sale.findUnique({
-        where: { id },
+      const sale = await prisma.sale.findFirst({
+        where: {
+          id,
+          ...(req.user?.role === 'ADMIN' ? {} : { employeeId: req.user?.id }),
+          ...(req.user?.role === 'ADMIN' ? {} : { client: { is: clientVisibility(req.user) } })
+        },
         include: {
           employee: { select: { id: true, name: true, email: true, phone: true } },
           client: true,

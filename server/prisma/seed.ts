@@ -4,6 +4,9 @@ import bcrypt from 'bcryptjs';
 const prisma = new PrismaClient();
 
 async function main() {
+  if (process.env.NODE_ENV === 'production' || process.env.ALLOW_DEMO_SEED !== 'true') {
+    throw new Error('Seed destrutivo bloqueado. Use ALLOW_DEMO_SEED=true somente em banco de desenvolvimento descartável.');
+  }
   console.log('🌱 Iniciando seed do banco de dados...');
 
   // Limpar dados existentes

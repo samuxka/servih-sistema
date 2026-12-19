@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { siteRoutes } from './siteRoutes';
 import { authRoutes } from './authRoutes';
 import { employeeRoutes } from './employeeRoutes';
 import { productRoutes } from './productRoutes';
@@ -12,6 +13,7 @@ import { productDefaultsRoutes } from './productDefaultsRoutes';
 
 export const routes = Router();
 
+routes.use('/site', siteRoutes);
 routes.use('/auth', authRoutes);
 routes.use('/employees', employeeRoutes);
 routes.use('/products', productRoutes);

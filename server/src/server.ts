@@ -4,8 +4,10 @@ import dotenv from 'dotenv';
 import path from 'path';
 import { routes } from './routes';
 import { UPLOADS_DIR } from './middlewares/upload';
+import { getJwtSecret } from './lib/jwtSecret';
 
 dotenv.config();
+getJwtSecret();
 
 const app = express();
 const port = process.env.PORT || 3333;

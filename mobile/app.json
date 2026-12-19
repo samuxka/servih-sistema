@@ -14,7 +14,8 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/servih-logo.png",
         "backgroundColor": "#ffffff"
-      }
+      },
+      "versionCode": 2
     },
     "plugins": [
       "expo-asset",

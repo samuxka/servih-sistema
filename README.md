@@ -3,20 +3,19 @@
 Sistema moderno e integrado para gestão de vendas comerciais, composto por:
 1. **Painel Administrativo Web (React + Vite + Tailwind CSS)**: CRUD de Funcionários, CRUD de Produtos, CRUD de Clientes e Monitor de Vendas em tempo real com auto-refresh e alertas sonoros/visuais.
 2. **Aplicativo Mobile (React Native + Expo)**: Login exclusivo para vendedores com e-mail e senha, botão de **Nova Venda** (busca ou cadastro ágil de clientes, seleção de produtos com controle de estoque e envio instantâneo ao banco de dados) e tela de **Catálogo de Produtos**.
-3. **Backend API REST (Node.js + Express + Prisma ORM + SQLite)**: Autenticação JWT, transações atômicas para abater estoque e sincronização em tempo real.
+3. **Backend API REST (Node.js + Express + Prisma ORM + MongoDB)**: Autenticação JWT, transações atômicas para abater estoque e sincronização em tempo real.
 
 ---
 
 ## 🚀 Como Executar o Sistema
 
 ### 1. Backend (API REST)
-O servidor utiliza SQLite (banco de dados local zero-configuração `server/dev.db` já criado e populado).
+Configure um MongoDB com suporte a transações (replica set ou Atlas). Copie `server/.env.example` para `server/.env` e configure DATABASE_URL e JWT_SECRET com pelo menos 32 caracteres aleatórios.
 ```bash
 cd server
 npm install
 npx prisma generate
-npx prisma db push
-npm run seed     # Popula usuários, clientes, produtos e vendas iniciais
+npx prisma db push # Execute uma vez para criar os índices do MongoDB
 npm run dev      # Roda em http://localhost:3333
 ```
 
@@ -75,3 +74,8 @@ npm start        # Inicia o Expo bundler
    - Cadastro e histórico completo de compras por cliente.
 5. **Monitor de Vendas**:
    - Lista detalhada de todos os pedidos realizados, dados do vendedor responsável, cliente, lista de itens e comprovante completo.
+
+### Seed de demonstração
+O seed apaga dados existentes. Somente em banco descartável de desenvolvimento, execute `ALLOW_DEMO_SEED=true npm run seed`. As contas de demonstração usam senhas públicas e devem permanecer fora de produção.
+
+Após alterar o schema, execute `npx prisma generate` e `npx prisma db push`. Configure JWT_SECRET antes de iniciar a API.

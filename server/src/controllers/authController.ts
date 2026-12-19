@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../lib/prisma';
 import { AuthenticatedRequest } from '../middlewares/auth';
+import { getJwtSecret } from '../lib/jwtSecret';
 
 export const authController = {
   async setupStatus(req: Request, res: Response): Promise<void> {
@@ -44,7 +45,7 @@ export const authController = {
         }
       });
 
-      const secret = process.env.JWT_SECRET || 'servih-super-secret-jwt-key-2026';
+      const secret = getJwtSecret();
       const token = jwt.sign(
         {
           id: user.id,
@@ -102,7 +103,7 @@ export const authController = {
         return;
       }
 
-      const secret = process.env.JWT_SECRET || 'servih-super-secret-jwt-key-2026';
+      const secret = getJwtSecret();
       const token = jwt.sign(
         {
           id: user.id,

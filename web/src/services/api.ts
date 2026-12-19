@@ -1,4 +1,4 @@
-import type { CardFeeSettings, ClientReport, EmployeeReport, FinanceSale, FinanceTransaction, FinanceTransactionData, ProductDefaults } from '../types';
+import type { CardFeeSettings, ClientReport, EmployeeReport, FinanceSale, FinanceTransaction, FinanceTransactionData, ProductDefaults, SiteSettings } from '../types';
 
 const BASE_URL = import.meta.env.VITE_API_URL || 'https://servih-sistema.onrender.com/api';
 
@@ -56,6 +56,11 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 }
 
 export const api = {
+  getSiteSettings: () => request<SiteSettings>('/site'),
+  saveSiteSettings: (settings: SiteSettings) => request<SiteSettings>('/site', {
+    method: 'PUT', body: JSON.stringify(settings),
+  }),
+
   // Auth
   getSetupStatus: () => request<{ needsSetup: boolean; usersCount: number }>('/auth/setup-status'),
   registerAdmin: (data: { name: string; email: string; password: string; phone?: string }) =>

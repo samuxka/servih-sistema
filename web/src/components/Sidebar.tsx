@@ -9,7 +9,8 @@ import {
   Wallet,
   PanelLeftClose,
   PanelLeftOpen,
-  X
+  X,
+  Globe
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -38,6 +39,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, setCurrentTab, onC
   ];
 
   if (isAdmin) {
+    menuItems.push({ id: 'site', label: 'Site', icon: Globe });
     menuItems.push({ id: 'finance', label: 'Financeiro', icon: Wallet });
   }
 

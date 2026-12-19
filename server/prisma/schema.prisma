@@ -35,6 +35,7 @@ model Product {
   sku         String?  @unique
   imageUrl    String?
   images      String[] @default([])
+  hidePrice   Boolean  @default(false)
   active      Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -118,6 +119,11 @@ model FinanceSettings {
   productDefaults Json?
 }
 
+model Counter {
+  id    String @id @map("_id") @db.ObjectId
+  value Int
+}
+
 model SaleItem {
   id        String   @id @default(auto()) @map("_id") @db.ObjectId
   quantity  Int
@@ -129,4 +135,14 @@ model SaleItem {
 
   productId String   @db.ObjectId
   product   Product  @relation(fields: [productId], references: [id])
+}
+
+
+model SiteSettings {
+  id        String @id @map("_id")
+  slides    Json
+  faqs      Json?
+  stats     Json?
+  aboutPt   String?
+  aboutEn   String?
 }

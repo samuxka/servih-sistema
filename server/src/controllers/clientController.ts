@@ -2,21 +2,24 @@ import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { productDetails } from '../lib/productPricing';
 import type { AuthenticatedRequest } from '../middlewares/auth';
+import { clientVisibility } from '../lib/clientVisibility';
 
-async function validReferrer(referrer: unknown, clientId?: string) {
+async function validReferrer(referrer: unknown, user: AuthenticatedRequest['user'], clientId?: string) {
   if (referrer == null) return true;
   if (typeof referrer !== 'string' || referrer === clientId || !/^[a-f\d]{24}$/i.test(referrer)) return false;
-  return Boolean(await prisma.client.findUnique({ where: { id: referrer }, select: { id: true } }));
+  return Boolean(await prisma.client.findFirst({
+    where: { id: referrer, ...clientVisibility(user) }, select: { id: true }
+  }));
 }
 
 export const clientController = {
-  async list(req: Request, res: Response): Promise<void> {
+  async list(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const { search } = req.query;
 
       const searchStr = search && String(search).trim() !== '' && String(search) !== 'undefined' ? String(search).trim() : null;
 
-      const where: any = {};
+      const where: any = { ...clientVisibility(req.user) };
       if (searchStr) {
         where.OR = [
           { name: { contains: searchStr, mode: 'insensitive' } },
@@ -43,13 +46,14 @@ export const clientController = {
     }
   },
 
-  async getById(req: Request, res: Response): Promise<void> {
+  async getById(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const { id } = req.params;
-      const client = await prisma.client.findUnique({
-        where: { id },
+      const client = await prisma.client.findFirst({
+        where: { id, ...clientVisibility(req.user) },
         include: {
           sales: {
+            ...(req.user?.role === 'ADMIN' ? {} : { where: { employeeId: req.user?.id } }),
             orderBy: { createdAt: 'desc' },
             include: {
               employee: { select: { name: true } },
@@ -65,7 +69,7 @@ export const clientController = {
       }
 
       const referrals = await prisma.client.findMany({
-        where: { referredById: id },
+        where: { referredById: id, ...clientVisibility(req.user) },
         select: { id: true, name: true, createdAt: true },
         orderBy: { createdAt: 'desc' }
       });
@@ -85,7 +89,7 @@ export const clientController = {
         return;
       }
 
-      if (!await validReferrer(referredById)) {
+      if (!await validReferrer(referredById, req.user)) {
         res.status(400).json({ error: 'Selecione um cliente válido como indicador' });
         return;
       }
@@ -112,18 +116,18 @@ export const clientController = {
     }
   },
 
-  async update(req: Request, res: Response): Promise<void> {
+  async update(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const { id } = req.params;
       const { name, email, phone, document, address, city, state, notes, referredById } = req.body;
 
-      const client = await prisma.client.findUnique({ where: { id } });
+      const client = await prisma.client.findFirst({ where: { id, ...clientVisibility(req.user) } });
       if (!client) {
         res.status(404).json({ error: 'Cliente não encontrado' });
         return;
       }
 
-      if (!await validReferrer(referredById, id)) {
+      if (!await validReferrer(referredById, req.user, id)) {
         res.status(400).json({ error: 'Selecione outro cliente como indicador' });
         return;
       }

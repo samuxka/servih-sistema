@@ -39,6 +39,7 @@ export const Products: React.FC = () => {
     sku: '',
     imageUrl: '',
     images: [] as string[],
+    hidePrice: false,
     active: true
   });
   const [isSaving, setIsSaving] = useState(false);
@@ -97,6 +98,7 @@ export const Products: React.FC = () => {
       sku: '',
       imageUrl: '',
       images: [],
+      hidePrice: false,
       active: true
     });
     setFormError('');
@@ -119,6 +121,7 @@ export const Products: React.FC = () => {
       sku: prod.sku || '',
       imageUrl: prod.imageUrl || '',
       images: existingImages,
+      hidePrice: prod.hidePrice ?? false,
       active: prod.active
     });
     setFormError('');
@@ -142,6 +145,7 @@ export const Products: React.FC = () => {
         sku: formData.sku || null,
         imageUrl: formData.images.length > 0 ? formData.images[0] : (formData.imageUrl || null),
         images: formData.images,
+        hidePrice: formData.hidePrice,
         active: formData.active
       };
 
@@ -389,6 +393,13 @@ export const Products: React.FC = () => {
               </button>
             </div>
           )}
+
+          <label className="flex items-center gap-2 rounded-xl border border-slate-200 p-3 text-xs font-semibold text-slate-700">
+            <input type="checkbox" checked={formData.hidePrice}
+              onChange={e => setFormData({ ...formData, hidePrice: e.target.checked })}
+              className="h-4 w-4 accent-indigo-600" />
+            Ocultar preço no site
+          </label>
 
           <label className="grid gap-1.5 text-xs font-semibold text-slate-700">
             Quantidade em Estoque *

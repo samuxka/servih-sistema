@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../lib/prisma';
 import type { AuthenticatedRequest } from '../middlewares/auth';
+import { clientVisibility } from '../lib/clientVisibility';
 
 function normalizeCpf(value: unknown) {
   if (value === undefined) return undefined;
@@ -176,6 +177,7 @@ export const employeeController = {
           active: true,
           createdAt: true,
           sales: {
+            ...(req.user?.role === 'ADMIN' ? {} : { where: { employeeId: req.user?.id, client: { is: clientVisibility(req.user) } } }),
             take: 5,
             orderBy: { createdAt: 'desc' },
             include: { client: true }

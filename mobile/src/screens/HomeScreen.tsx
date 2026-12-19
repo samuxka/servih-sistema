@@ -89,9 +89,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             </View>
             <View style={styles.saleTextContainer}>
               <Text style={styles.saleButtonTitle}>REGISTRAR VENDA</Text>
-              <Text style={styles.saleButtonSubtitle}>
-                Cliente + Produtos + Envio instantâneo ao Painel
-              </Text>
             </View>
           </View>
         </TouchableOpacity>
@@ -108,9 +105,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             </View>
             <View style={styles.saleTextContainer}>
               <Text style={styles.catalogButtonTitle}>CATÁLOGO DE PRODUTOS</Text>
-              <Text style={styles.catalogButtonSubtitle}>
-                Consulte itens, preços e estoque atualizado
-              </Text>
             </View>
           </View>
         </TouchableOpacity>
@@ -127,9 +121,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             </View>
             <View style={styles.saleTextContainer}>
               <Text style={styles.historyButtonTitle}>Histórico de Pedidos</Text>
-              <Text style={styles.historyButtonSubtitle}>
-                Veja suas vendas enviadas ao banco de dados
-              </Text>
             </View>
           </View>
         </TouchableOpacity>
@@ -142,18 +133,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             </View>
             <View style={styles.saleTextContainer}>
               <Text style={styles.historyButtonTitle}>Financeiro</Text>
-              <Text style={styles.historyButtonSubtitle}>Veja sua comissão do mês</Text>
             </View>
           </View>
         </TouchableOpacity>
-
-        {/* Dica Informativa */}
-        <View style={styles.infoBox}>
-          <Text style={styles.infoTitle}>Sincronização ao Vivo</Text>
-          <Text style={styles.infoText}>
-            Cada venda registrada aqui no app é gravada diretamente no banco de dados e notificada em tempo real no Painel Administrativo Web!
-          </Text>
-        </View>
       </ScrollView>
     </SafeAreaView>
   );

@@ -4,7 +4,7 @@ type Adjustment = { name: string; mode: 'FIXED' | 'PERCENT'; value: number; dire
 
 export const productDetails = {
   id: true, name: true, description: true, price: true, stock: true,
-  category: true, sku: true, imageUrl: true, images: true, active: true,
+  category: true, sku: true, imageUrl: true, images: true, active: true, hidePrice: true,
   createdAt: true, updatedAt: true
 } satisfies Prisma.ProductSelect;
 

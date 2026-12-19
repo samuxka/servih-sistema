@@ -19,8 +19,8 @@ import { API_BASE_URL, setCustomApiUrl } from '../services/api';
 export const LoginScreen: React.FC = () => {
   const { login, sessionMessage } = useAuth();
   const insets = useSafeAreaInsets();
-  const [email, setEmail] = useState('carlos@servih.com');
-  const [password, setPassword] = useState('123456');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [showConfig, setShowConfig] = useState(false);
@@ -41,17 +41,7 @@ export const LoginScreen: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleSaveApiUrl = async () => {
-    try {
-      await setCustomApiUrl(serverUrl.trim());
-      Alert.alert('Sucesso', 'Endereço da API atualizado!');
-      setShowConfig(false);
-    } catch (e) {
-      Alert.alert('Erro', 'Não foi possível salvar o endereço');
-    }
-  };
+  }
 
   return (
     <KeyboardAvoidingView
@@ -127,59 +117,6 @@ export const LoginScreen: React.FC = () => {
               <Text style={styles.buttonText}>Acessar Aplicativo</Text>
             )}
           </TouchableOpacity>
-
-          {/* Atalhos de Preenchimento para Teste Rápido */}
-          <View style={styles.quickAccounts}>
-            <Text style={styles.quickTitle}>Contas de Teste (Toque para usar):</Text>
-            <TouchableOpacity
-              style={styles.quickButton}
-              onPress={() => {
-                setEmail('carlos@servih.com');
-                setPassword('123456');
-              }}
-            >
-              <Text style={styles.quickButtonText}>Carlos (carlos@servih.com)</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.quickButton}
-              onPress={() => {
-                setEmail('mariana@servih.com');
-                setPassword('123456');
-              }}
-            >
-              <Text style={styles.quickButtonText}>Mariana (mariana@servih.com)</Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Opção para ajustar IP do Servidor */}
-          <TouchableOpacity
-            style={styles.configToggle}
-            onPress={() => setShowConfig(!showConfig)}
-          >
-            <Text style={styles.configToggleText}>
-              {showConfig ? 'Ocultar Configuração de Servidor' : 'Configurar IP do Servidor API'}
-            </Text>
-          </TouchableOpacity>
-
-          {showConfig && (
-            <View style={styles.configBox}>
-              <Text style={styles.configLabel}>URL da API Backend:</Text>
-              <TextInput
-                style={styles.configInput}
-                value={serverUrl}
-                onChangeText={setServerUrl}
-                autoCapitalize="none"
-              />
-              <Text style={styles.configHint}>
-                Dica: Em celular físico na mesma rede Wi-Fi, use:
-                http://10.138.61.155:3333/api
-              </Text>
-              <TouchableOpacity style={styles.saveUrlButton} onPress={handleSaveApiUrl}>
-                <Text style={styles.saveUrlText}>Salvar Endereço</Text>
-              </TouchableOpacity>
-            </View>
-          )}
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

@@ -9,6 +9,7 @@ import { Products } from './pages/Products';
 import { Clients } from './pages/Clients';
 import { Sales } from './pages/Sales';
 import { Finance } from './pages/Finance';
+import { SiteSettingsPage } from './pages/SiteSettingsPage';
 
 const MainLayout: React.FC = () => {
   const { user, loading, isAdmin } = useAuth();
@@ -60,13 +61,14 @@ const MainLayout: React.FC = () => {
       title: 'Monitor de Vendas',
       subtitle: 'Histórico detalhado de vendas registradas pelo time'
     },
+    site: { title: 'Configurações do site', subtitle: 'Edite os slides e textos da landing page' },
     finance: {
       title: 'Financeiro',
       subtitle: 'Acompanhe os recebimentos e pagamentos pendentes das vendas'
     }
   };
 
-  const activeTab = currentTab === 'finance' && !isAdmin ? 'dashboard' : currentTab;
+  const activeTab = (currentTab === 'finance' || currentTab === 'site') && !isAdmin ? 'dashboard' : currentTab;
   const currentInfo = tabTitles[activeTab] || { title: 'Servih', subtitle: '' };
 
   return (
@@ -98,6 +100,7 @@ const MainLayout: React.FC = () => {
           {currentTab === 'clients' && <Clients />}
           {currentTab === 'sales' && <Sales />}
           {activeTab === 'finance' && <Finance />}
+          {activeTab === 'site' && <SiteSettingsPage />}
         </main>
       </div>
     </div>

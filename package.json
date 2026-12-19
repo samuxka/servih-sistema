@@ -10,5 +10,8 @@
     "web": "npm --prefix web run dev",
     "mobile": "npm --prefix mobile start",
     "seed": "npm --prefix server run seed"
+  },
+  "devDependencies": {
+    "@prisma/prisma7": "^7.10.1"
   }
 }

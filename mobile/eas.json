@@ -1,5 +1,12 @@
 {
   "build": {
+    "production": {
+      "distribution": "store",
+      "android": {
+        "buildType": "app-bundle",
+        "autoIncrement": true
+      }
+    },
     "preview": {
       "distribution": "internal",
       "android": {

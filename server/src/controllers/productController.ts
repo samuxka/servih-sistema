@@ -25,14 +25,17 @@ export const productController = {
           price: true,
           stock: true,
           imageUrl: true,
-          images: true
+          images: true,
+          hidePrice: true
         }
       });
 
       res.json(products.map(({ stock, images, imageUrl, ...product }) => ({
         ...product,
+        price: product.hidePrice ? null : product.price,
         available: stock > 0,
-        imageUrl: imageUrl || images?.[0] || null
+        imageUrl: imageUrl || images?.[0] || null,
+        images: [...new Set([imageUrl, ...(images || [])].filter(Boolean))]
       })));
     } catch (error) {
       console.error('Erro ao carregar catálogo público:', error);
@@ -109,7 +112,7 @@ export const productController = {
 
   async create(req: Request, res: Response): Promise<void> {
     try {
-      const { name, description, price, pricing, stock, category, sku, imageUrl, images, active } = req.body;
+      const { name, description, price, pricing, stock, category, sku, imageUrl, images, active, hidePrice } = req.body;
       const calculated = pricing == null ? null : await resolvePricing(pricing);
       if (pricing != null && !calculated) {
         res.status(400).json({ error: 'Confira o preço de compra e os valores adicionados' });
@@ -156,6 +159,7 @@ export const productController = {
           sku: sku ? String(sku).trim() : null,
           imageUrl: mainImage,
           images: imagesList,
+          hidePrice: hidePrice === true,
           active: active !== undefined ? Boolean(active) : true
         }
       });
@@ -170,7 +174,7 @@ export const productController = {
   async update(req: Request, res: Response): Promise<void> {
     try {
       const { id } = req.params;
-      const { name, description, price, pricing, stock, category, sku, imageUrl, images, active } = req.body;
+      const { name, description, price, pricing, stock, category, sku, imageUrl, images, active, hidePrice } = req.body;
       const calculated = pricing == null ? null : await resolvePricing(pricing);
       if ((pricing != null && !calculated) || (!calculated && price !== undefined
         && (price === null || !Number.isFinite(Number(price)) || Number(price) < 0))) {
@@ -225,6 +229,7 @@ export const productController = {
           sku: sku !== undefined ? (sku ? String(sku).trim() : null) : product.sku,
           imageUrl: mainImage,
           images: imagesList,
+          hidePrice: typeof hidePrice === 'boolean' ? hidePrice : product.hidePrice,
           active: active !== undefined ? Boolean(active) : product.active
         }
       });

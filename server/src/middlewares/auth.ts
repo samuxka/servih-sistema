@@ -1,5 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import { prisma } from '../lib/prisma';
+import { getJwtSecret } from '../lib/jwtSecret';
 
 export interface AuthenticatedRequest extends Request {
   user?: {
@@ -10,11 +12,11 @@ export interface AuthenticatedRequest extends Request {
   };
 }
 
-export function authMiddleware(
+export async function authMiddleware(
   req: AuthenticatedRequest,
   res: Response,
   next: NextFunction
-): void {
+): Promise<void> {
   const authHeader = req.headers.authorization;
 
   if (!authHeader) {
@@ -22,23 +24,28 @@ export function authMiddleware(
     return;
   }
 
-  const [, token] = authHeader.split(' ');
+  const [scheme, token, extra] = authHeader.split(' ');
 
-  if (!token) {
+  if (scheme !== 'Bearer' || !token || extra) {
     res.status(401).json({ error: 'Token mal formatado' });
     return;
   }
 
   try {
-    const secret = process.env.JWT_SECRET || 'servih-super-secret-jwt-key-2026';
-    const decoded = jwt.verify(token, secret) as {
-      id: string;
-      email: string;
-      role: string;
-      name: string;
-    };
-
-    req.user = decoded;
+    const decoded = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
+    if (typeof decoded === 'string' || typeof decoded.id !== 'string' || !/^[a-f\d]{24}$/i.test(decoded.id)) {
+      res.status(401).json({ error: 'Token inválido' });
+      return;
+    }
+    const user = await prisma.user.findUnique({
+      where: { id: decoded.id },
+      select: { id: true, email: true, role: true, name: true, active: true }
+    });
+    if (!user?.active) {
+      res.status(401).json({ error: 'Sessão encerrada ou usuário desativado' });
+      return;
+    }
+    req.user = user;
     next();
   } catch (err) {
     res.status(401).json({ error: 'Token inválido ou expirado' });

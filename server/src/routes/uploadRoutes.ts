@@ -1,12 +1,20 @@
 import { Router, Request, Response } from 'express';
 import fs from 'fs';
 import { upload } from '../middlewares/upload';
-import { authMiddleware } from '../middlewares/auth';
+import { authMiddleware, requireAdmin } from '../middlewares/auth';
 import { cloudinary, isCloudinaryConfigured } from '../lib/cloudinary';
 
 export const uploadRoutes = Router();
 
-uploadRoutes.use(authMiddleware);
+uploadRoutes.use(authMiddleware, requireAdmin);
+
+function imageExtension(bytes: Buffer): string | null {
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return '.jpg';
+  if (bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) return '.png';
+  if (['GIF87a', 'GIF89a'].includes(bytes.subarray(0, 6).toString())) return '.gif';
+  if (bytes.subarray(0, 4).toString() === 'RIFF' && bytes.subarray(8, 12).toString() === 'WEBP') return '.webp';
+  return null;
+}
 
 uploadRoutes.post('/', upload.any(), async (req: Request, res: Response) => {
   try {
@@ -17,6 +25,22 @@ uploadRoutes.post('/', upload.any(), async (req: Request, res: Response) => {
 
     if (allFiles.length === 0) {
       return res.status(400).json({ error: 'Nenhum arquivo de imagem foi enviado' });
+    }
+
+    for (const file of allFiles) {
+      const handle = await fs.promises.open(file.path, 'r');
+      const header = Buffer.alloc(12);
+      try { await handle.read(header, 0, 12, 0); } finally { await handle.close(); }
+      const ext = imageExtension(header);
+      if (!ext) {
+        await Promise.all(allFiles.map((entry) => fs.promises.unlink(entry.path).catch(() => {})));
+        return res.status(400).json({ error: 'Conteúdo de imagem inválido' });
+      }
+      const nextName = file.filename.replace(/\.tmp$/, ext);
+      const nextPath = file.path.replace(/\.tmp$/, ext);
+      await fs.promises.rename(file.path, nextPath);
+      file.filename = nextName;
+      file.path = nextPath;
     }
 
     const uploaded = await Promise.all(

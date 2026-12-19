@@ -45,6 +45,7 @@ export interface Product {
   sku?: string | null;
   imageUrl?: string | null;
   images?: string[];
+  hidePrice?: boolean;
   active: boolean;
   createdAt?: string;
   updatedAt?: string;
@@ -171,4 +172,22 @@ export interface EmployeeReport {
   commissionBps: number | null;
   commissionBaseCents: number;
   commissionCents: number | null;
+}
+
+
+export interface SiteSlide {
+  image: string;
+  titlePt: string;
+  titleEn: string;
+  descriptionPt: string;
+  descriptionEn: string;
+}
+export interface SiteFaq { id: number; qPt: string; qEn: string; aPt: string; aEn: string }
+export interface SiteStat { target: number; suffix: string; labelPt: string; labelEn: string }
+export interface SiteSettings {
+  faqs: SiteFaq[];
+  stats: SiteStat[];
+  slides: SiteSlide[];
+  aboutPt: string | null;
+  aboutEn: string | null;
 }
