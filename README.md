@@ -40,16 +40,6 @@ npm start        # Inicia o Expo bundler
 
 ---
 
-## 🔑 Credenciais Pré-Cadastradas
-
-| Perfil | E-mail | Senha | Onde Usar |
-| :--- | :--- | :--- | :--- |
-| **Administrador** | `admin@servih.com` | `admin123` | Painel Web Admin |
-| **Vendedor 1** | `carlos@servih.com` | `123456` | App Mobile & Web |
-| **Vendedor 2** | `mariana@servih.com` | `123456` | App Mobile & Web |
-
----
-
 ## 📱 Funcionalidades do App Mobile
 
 1. **Login de Funcionários**:
