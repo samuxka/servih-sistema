@@ -16,6 +16,7 @@ model User {
   phone     String?
   active    Boolean  @default(true)
   commissionBps Int?
+  lastSeenAt DateTime?
   cpf       String?
   address   String?
   createdAt DateTime @default(now())

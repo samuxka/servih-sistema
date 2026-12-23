@@ -76,6 +76,8 @@ export const api = {
   me: () => request<any>('/auth/me'),
 
   // Funcionários
+  getOnlineSellers: () => request<{ id: string; name: string }[]>('/employees/online'),
+  getLatestSaleNumber: () => request<{ number: number }>('/sales/latest-number'),
   getEmployees: (params?: { search?: string; role?: string }) => {
     return request<any[]>(`/employees${toQueryString(params)}`);
   },

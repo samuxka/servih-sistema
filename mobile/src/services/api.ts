@@ -1,3 +1,4 @@
+import type { Sale } from '../types';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { User } from '../types';
 
@@ -80,6 +81,16 @@ async function request<T>(endpoint: string, options: RequestInit = {}, authentic
   return response.json();
 }
 
+interface SaleData {
+  clientId?: string;
+  newClient?: { name: string; phone?: string; document?: string; address?: string };
+  items: { productId: string; quantity: number }[];
+  paymentMethod: string;
+  expectedTotalCents?: number;
+  expectedUpdatedAt?: string;
+  notes?: string;
+}
+
 export const mobileApi = {
   // Login
   login: (email: string, password: string) =>
@@ -124,14 +135,13 @@ export const mobileApi = {
   getCardFee: (signal?: AbortSignal) =>
     request<{ mode: 'NONE' | 'FIXED' | 'PERCENT'; value: number }>('/finance/card-fee', { signal }),
 
-  createSale: (saleData: {
-    clientId?: string;
-    newClient?: { name: string; phone?: string; document?: string; address?: string };
-    items: { productId: string; quantity: number }[];
-    paymentMethod: string;
-    expectedTotalCents?: number;
-    notes?: string;
-  }) =>
+  sendPresence: () => request<void>('/employees/presence', { method: 'POST' }),
+  getSale: (id: string) => request<Sale>(`/sales/${id}`),
+  updateSale: (id: string, data: SaleData) => request<Sale>(`/sales/${id}`, {
+    method: 'PUT', body: JSON.stringify(data)
+  }),
+  deleteSale: (id: string) => request<void>(`/sales/${id}`, { method: 'DELETE' }),
+  createSale: (saleData: SaleData) =>
     request<any>('/sales', {
       method: 'POST',
       body: JSON.stringify(saleData),

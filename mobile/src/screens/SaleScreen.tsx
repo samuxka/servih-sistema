@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { mobileApi, RequestError, SessionExpiredError } from '../services/api';
-import { Client, Product, CartItem } from '../types';
+import { Client, Product, CartItem, Sale, PaymentMethod } from '../types';
 
 interface SaleScreenProps {
   route: any;
@@ -26,11 +26,24 @@ export const SaleScreen: React.FC<SaleScreenProps> = ({ route, navigation }) => 
   // Inicialização com produto vindo do catálogo (caso tenha vindo de lá)
   const initialProduct: Product | undefined = route?.params?.initialProduct;
 
+  const editingSale: Sale | undefined = route?.params?.editingSale;
+  const previousItems = new Map<string, { quantity: number; unitPrice: number }>();
+  for (const item of editingSale?.items ?? []) {
+    previousItems.set(item.product.id, {
+      quantity: (previousItems.get(item.product.id)?.quantity ?? 0) + item.quantity,
+      unitPrice: item.unitPrice
+    });
+  }
+  function productForCart(product: Product): Product {
+    const previous = previousItems.get(product.id);
+    return previous ? { ...product, stock: product.stock + previous.quantity, price: previous.unitPrice } : product;
+  }
+
   // Estado do Cliente: "existing" ou "new"
   const [clientMode, setClientMode] = useState<'existing' | 'new'>('existing');
   const [existingClients, setExistingClients] = useState<Client[]>([]);
   const [clientSearch, setClientSearch] = useState('');
-  const [selectedClient, setSelectedClient] = useState<Client | null>(null);
+  const [selectedClient, setSelectedClient] = useState<Client | null>(editingSale?.client ?? null);
 
   // Formulário de Novo Cliente na hora da venda
   const [newClientName, setNewClientName] = useState('');
@@ -39,21 +52,29 @@ export const SaleScreen: React.FC<SaleScreenProps> = ({ route, navigation }) => 
   const [newClientAddress, setNewClientAddress] = useState('');
 
   // Carrinho de Produtos
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cart, setCart] = useState<CartItem[]>(() => {
+    const products = new Map(editingSale?.items.map(({ product }) => [product.id, product]));
+    return [...products.values()].map((product) => ({
+      product: productForCart(product), quantity: previousItems.get(product.id)!.quantity
+    }));
+  });
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [isProductPickerOpen, setIsProductPickerOpen] = useState(false);
   const [productSearch, setProductSearch] = useState('');
 
   // Pagamento e Observação
-  const [paymentMethod, setPaymentMethod] = useState<'PIX' | 'DINHEIRO' | 'CARTAO_CREDITO' | 'CARTAO_DEBITO'>('PIX');
-  const [notes, setNotes] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(editingSale?.paymentMethod ?? 'PIX');
+  const [notes, setNotes] = useState(editingSale?.notes ?? '');
   const [cardFee, setCardFee] = useState<Awaited<ReturnType<typeof mobileApi.getCardFee>> | null>(null);
   const [cardFeeError, setCardFeeError] = useState(false);
   const [feeAttempt, setFeeAttempt] = useState(0);
   const cardPayment = paymentMethod === 'CARTAO_CREDITO' || paymentMethod === 'CARTAO_DEBITO';
 
+  const samePayment = editingSale && paymentMethod === editingSale.paymentMethod &&
+    cart.length === previousItems.size && cart.every(({ product, quantity }) => previousItems.get(product.id)?.quantity === quantity);
+
   useEffect(() => {
-    if (!cardPayment) return;
+    if (!cardPayment || samePayment) return;
     const controller = new AbortController();
     setCardFee(null);
     setCardFeeError(false);
@@ -63,7 +84,7 @@ export const SaleScreen: React.FC<SaleScreenProps> = ({ route, navigation }) => 
       if (!controller.signal.aborted && !(error instanceof SessionExpiredError)) setCardFeeError(true);
     });
     return () => controller.abort();
-  }, [cardPayment, feeAttempt]);
+  }, [cardPayment, samePayment, feeAttempt]);
 
   // Estado de envio
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -88,7 +109,7 @@ export const SaleScreen: React.FC<SaleScreenProps> = ({ route, navigation }) => 
         mobileApi.getProducts()
       ]);
       setExistingClients(clientsData);
-      setAllProducts(prodsData);
+      setAllProducts(prodsData.map(productForCart));
     } catch (err) {
       if (err instanceof SessionExpiredError) return;
       console.error('Erro ao carregar dados iniciais:', err);
@@ -150,8 +171,9 @@ export const SaleScreen: React.FC<SaleScreenProps> = ({ route, navigation }) => 
     if (cardFee?.mode === 'FIXED') feeCents = cardFee.value;
     if (cardFee?.mode === 'PERCENT') feeCents = Math.round(subtotalCents * cardFee.value / 10_000);
   }
-  const totalCents = subtotalCents + feeCents;
-  const waitingForFee = cardPayment && !cardFee;
+  if (samePayment) feeCents = editingSale.cardFeeCents ?? 0;
+  const totalCents = samePayment ? Math.round(editingSale.totalAmount * 100) : subtotalCents + feeCents;
+  const waitingForFee = cardPayment && !samePayment && !cardFee;
 
   // REGISTRAR VENDA (ENVIO AO BANCO DE DADOS)
   const handleRegisterSale = async () => {
@@ -182,6 +204,7 @@ export const SaleScreen: React.FC<SaleScreenProps> = ({ route, navigation }) => 
         })),
         paymentMethod,
         expectedTotalCents: cardPayment ? totalCents : undefined,
+        expectedUpdatedAt: editingSale?.updatedAt,
         notes: notes || undefined,
       };
 
@@ -197,6 +220,14 @@ export const SaleScreen: React.FC<SaleScreenProps> = ({ route, navigation }) => 
       }
 
       // Envia requisição para a API
+      if (editingSale) {
+        const updated = await mobileApi.updateSale(editingSale.id, payload);
+        if (editingSale.status === 'COMPLETED' && updated.status === 'PENDING_PAYMENT') {
+          Alert.alert('Venda atualizada', 'A venda voltou a aguardar confirmação de pagamento.');
+        }
+        navigation.goBack();
+        return;
+      }
       const response = await mobileApi.createSale(payload);
 
       // Exibe sucesso
@@ -207,7 +238,7 @@ export const SaleScreen: React.FC<SaleScreenProps> = ({ route, navigation }) => 
         setCardFee(null);
         setFeeAttempt((attempt) => attempt + 1);
         try {
-          const products: Product[] = await mobileApi.getProducts();
+          const products = (await mobileApi.getProducts()).map(productForCart);
           setAllProducts(products);
           const updates = new Map(products.map((product) => [product.id, product]));
           setCart((items) => items.map((item) => ({ ...item, product: updates.get(item.product.id) ?? item.product })));
@@ -257,9 +288,9 @@ export const SaleScreen: React.FC<SaleScreenProps> = ({ route, navigation }) => 
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <Text style={styles.backButtonText}>← Início</Text>
+          <Text style={styles.backButtonText}>← Voltar</Text>
         </TouchableOpacity>
-        <Text style={styles.title}>Registrar Venda</Text>
+        <Text style={styles.title}>{editingSale ? 'Editar venda' : 'Registrar Venda'}</Text>
         <View style={{ width: 60 }} />
       </View>
 
@@ -538,7 +569,7 @@ export const SaleScreen: React.FC<SaleScreenProps> = ({ route, navigation }) => 
             {isSubmitting ? (
               <ActivityIndicator color="#ffffff" />
             ) : (
-              <Text style={styles.registerButtonText}>REGISTRAR VENDA</Text>
+              <Text style={styles.registerButtonText}>{editingSale ? 'SALVAR ALTERAÇÕES' : 'REGISTRAR VENDA'}</Text>
             )}
           </TouchableOpacity>
         </View>

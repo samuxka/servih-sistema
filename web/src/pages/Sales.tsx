@@ -33,6 +33,13 @@ export const Sales: React.FC = () => {
       if (isManual) setIsRefreshing(true);
       const data = await api.getSales({ limit: 100 });
       setSales(data);
+      setSelectedSale((current) => current && (data.find(({ id }) => id === current.id) ?? null));
+      setConfirmingSale((current) => current && (
+        data.find(({ id, status, totalAmount, paymentMethod }) =>
+          id === current.id && status === 'PENDING_PAYMENT' &&
+          totalAmount === current.totalAmount && paymentMethod === current.paymentMethod
+        ) ?? null
+      ));
     } catch (err) {
       console.error('Erro ao buscar vendas:', err);
     } finally {
@@ -94,12 +101,10 @@ export const Sales: React.FC = () => {
         <div>
           <h1 className="text-lg font-bold text-slate-800 flex flex-wrap items-center gap-2 sm:text-xl">
             <span>Monitor de Vendas & Pedidos</span>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200">
-              Live Feed
-            </span>
+
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Recebendo em tempo real todas as vendas registradas pelos funcionários no app mobile
+            As vendas registradas no app aparecem aqui automaticamente
           </p>
         </div>
 
@@ -139,7 +144,7 @@ export const Sales: React.FC = () => {
             <ShoppingBag className="w-12 h-12 text-slate-300 mx-auto mb-2" />
             <p className="text-sm font-semibold text-slate-600">Nenhuma venda encontrada</p>
             <p className="text-xs text-slate-400 mt-1">
-              Assim que um funcionário registrar uma venda no aplicativo móvel, ela aparecerá aqui instantaneamente!
+              Assim que um vendedor registrar uma venda no aplicativo móvel, ela aparecerá aqui automaticamente!
             </p>
           </div>
         ) : (

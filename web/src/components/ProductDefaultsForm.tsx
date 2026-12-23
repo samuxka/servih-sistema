@@ -63,7 +63,7 @@ export function ProductDefaultsForm() {
       <div>
         <h2 className="font-bold text-slate-900">Ajustes de preço dos produtos</h2>
         <p className="mt-1 text-sm text-slate-600">Percentuais incidem sobre o preço de compra. Alterações individuais são preservadas.</p>
-        <p className="mt-1 text-xs text-slate-600">Taxa de cartão e comissão aqui compõem o preço do produto. O adicional na cobrança e a comissão por funcionário têm configuração própria.</p>
+        <p className="mt-1 text-xs text-slate-600">Taxa de cartão e comissão aqui compõem o preço do produto. O adicional na cobrança e a comissão por vendedor têm configuração própria.</p>
       </div>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {!fields && !error && <p role="status" className="text-sm text-slate-600">Carregando padrões…</p>}

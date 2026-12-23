@@ -115,7 +115,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
         <div>
           <h1 className="text-lg font-bold text-slate-900">Painel Geral de Vendas & Operação</h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Monitorando as vendas enviadas pelo aplicativo dos funcionários
+            Monitorando as vendas enviadas pelo aplicativo dos vendedores
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -204,7 +204,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
                 <Clock className="w-4 h-4 text-indigo-600" />
                 <span>Últimas Vendas Recebidas</span>
               </h2>
-              <p className="text-xs text-slate-500">Vendas registradas diretamente pelos funcionários no app</p>
+              <p className="text-xs text-slate-500">Vendas registradas diretamente pelos vendedores no app</p>
             </div>
             <button
               onClick={() => onNavigateToTab('sales')}

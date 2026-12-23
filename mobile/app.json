@@ -15,7 +15,7 @@
         "foregroundImage": "./assets/servih-logo.png",
         "backgroundColor": "#ffffff"
       },
-      "versionCode": 2
+      "versionCode": 3
     },
     "plugins": [
       "expo-asset",

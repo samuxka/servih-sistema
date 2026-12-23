@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
+  Alert,
   View,
   Text,
   StyleSheet,
@@ -22,6 +23,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ navigation }) => {
   const { user } = useAuth();
   const [sales, setSales] = useState<Sale[]>([]);
   const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
 
   const loadHistory = async () => {
     try {
@@ -39,6 +41,39 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ navigation }) => {
   useEffect(() => {
     loadHistory();
   }, []);
+
+  const editSale = async (id: string) => {
+    setBusy(true);
+    try {
+      const sale = await mobileApi.getSale(id);
+      navigation.navigate('Sale', { editingSale: sale });
+    } catch (error) {
+      if (!(error instanceof SessionExpiredError)) {
+        Alert.alert('Não foi possível abrir a venda', error instanceof Error ? error.message : undefined);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteSale = (sale: Sale) => {
+    Alert.alert('Excluir venda?', 'Os produtos voltarão ao estoque e a venda sairá do financeiro. Se houve cobrança fora do app, providencie o estorno por lá.', [
+      { text: 'Voltar', style: 'cancel' },
+      { text: 'Excluir venda', style: 'destructive', onPress: async () => {
+        setBusy(true);
+        try {
+          await mobileApi.deleteSale(sale.id);
+          setSales((current) => current.filter(({ id }) => id !== sale.id));
+        } catch (error) {
+          if (!(error instanceof SessionExpiredError)) {
+            Alert.alert('Não foi possível excluir a venda', error instanceof Error ? error.message : undefined);
+          }
+        } finally {
+          setBusy(false);
+        }
+      } }
+    ]);
+  };
 
   const formatCurrency = (val: number) => {
     return `R$ ${val.toFixed(2).replace('.', ',')}`;
@@ -89,6 +124,10 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ navigation }) => {
 
               <Text style={styles.clientName}>Cliente: {item.client?.name}</Text>
               <Text style={styles.saleDate}>{formatDate(item.createdAt)}</Text>
+              <Text style={styles.itemsCountText}>
+                {item.status === 'COMPLETED' ? 'Pagamento confirmado'
+                  : item.status === 'PENDING_PAYMENT' ? 'Aguardando pagamento' : 'Venda cancelada'}
+              </Text>
 
               <View style={styles.itemsDivider} />
 
@@ -97,6 +136,14 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ navigation }) => {
                   {item.items?.length || 0} produto(s) • Pagamento via {item.paymentMethod}
                 </Text>
               </View>
+              {(item.status === 'COMPLETED' || item.status === 'PENDING_PAYMENT') && <View style={styles.actions}>
+                <TouchableOpacity disabled={busy} onPress={() => void editSale(item.id)} accessibilityRole="button">
+                  <Text style={styles.editText}>Editar venda</Text>
+                </TouchableOpacity>
+                <TouchableOpacity disabled={busy} onPress={() => deleteSale(item)} accessibilityRole="button">
+                  <Text style={styles.deleteText}>Excluir venda</Text>
+                </TouchableOpacity>
+              </View>}
             </View>
           )}
         />
@@ -106,6 +153,9 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
+  actions: { flexDirection: 'row', gap: 20, marginTop: 16 },
+  editText: { color: '#a5b4fc', fontWeight: '700' },
+  deleteText: { color: '#fca5a5', fontWeight: '700' },
   safeArea: {
     flex: 1,
     backgroundColor: '#0f172a',

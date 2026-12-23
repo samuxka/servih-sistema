@@ -17,10 +17,11 @@ import { useAuth } from '../context/AuthContext';
 interface SidebarProps {
   currentTab: string;
   setCurrentTab: (tab: string) => void;
+  unreadSale: boolean;
   onClose?: () => void;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ currentTab, setCurrentTab, onClose }) => {
+export const Sidebar: React.FC<SidebarProps> = ({ currentTab, setCurrentTab, unreadSale, onClose }) => {
   const { user, logout, isAdmin } = useAuth();
   const [collapsed, setCollapsed] = useState(() => window.matchMedia('(max-width: 1023px)').matches && !onClose);
   const navigationId = useId();
@@ -32,7 +33,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, setCurrentTab, onC
 
   const menuItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'employees', label: 'Funcionários', icon: Users },
+    { id: 'employees', label: 'Vendedores', icon: Users },
     { id: 'products', label: 'Produtos', icon: Package },
     { id: 'clients', label: 'Clientes', icon: UserCheck },
     { id: 'sales', label: 'Vendas & Pedidos', icon: ShoppingCart },
@@ -89,7 +90,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, setCurrentTab, onC
               }}
               aria-current={isActive ? 'page' : undefined}
               title={collapsed ? item.label : undefined}
-              className={`flex min-h-11 w-full items-center gap-3 overflow-hidden whitespace-nowrap rounded-lg px-3 py-2.5 text-xs font-medium transition-colors ${
+              className={`relative flex min-h-11 w-full items-center gap-3 overflow-hidden whitespace-nowrap rounded-lg px-3 py-2.5 text-xs font-medium transition-colors ${
                 isActive
                   ? 'bg-indigo-600 text-white font-semibold'
                   : 'text-slate-400 hover:text-white hover:bg-slate-800'
@@ -97,9 +98,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, setCurrentTab, onC
             >
               <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span className={labelTransition}>{item.label}</span>
-              {!collapsed && item.id === 'sales' && (
-                <span className="ml-auto bg-slate-800 text-slate-300 text-[10px] font-bold px-1.5 py-0.5 rounded border border-slate-700">
-                  Live
+              {item.id === 'sales' && unreadSale && (
+                <span className={`h-2 w-2 shrink-0 rounded-full bg-rose-400 ${collapsed ? 'absolute right-2 top-2' : 'ml-auto'}`}>
+                  <span className="sr-only">Nova venda</span>
                 </span>
               )}
             </button>
@@ -116,7 +117,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, setCurrentTab, onC
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-xs font-semibold text-white truncate">{user?.name || 'Usuário'}</p>
-              <p className="text-[10px] text-slate-400 truncate uppercase">{user?.role || 'Admin'}</p>
+              <p className="text-[10px] text-slate-400 truncate uppercase">{isAdmin ? 'Administrador' : 'Vendedor'}</p>
             </div>
           </div>
         )}

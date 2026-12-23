@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { View, ActivityIndicator, StyleSheet } from 'react-native';
+import { AppState, View, ActivityIndicator, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { LoginScreen } from './src/screens/LoginScreen';
@@ -10,6 +10,8 @@ import { ProductDetailScreen } from './src/screens/ProductDetailScreen';
 import { SaleScreen } from './src/screens/SaleScreen';
 import { HistoryScreen } from './src/screens/HistoryScreen';
 import { SellerFinanceScreen } from './src/screens/SellerFinanceScreen';
+
+import { mobileApi } from './src/services/api';
 
 type Screen = 'Home' | 'Catalog' | 'ProductDetail' | 'Sale' | 'History' | 'Finance';
 
@@ -28,6 +30,23 @@ function RootNavigator() {
 }
 
 function SignedInNavigator() {
+  const { user } = useAuth();
+  useEffect(() => {
+    if (user?.role !== 'EMPLOYEE') return;
+    let pending = false;
+    async function sendPresence() {
+      if (pending || AppState.currentState === 'background' || AppState.currentState === 'inactive') return;
+      pending = true;
+      try { await mobileApi.sendPresence(); } catch { /* Retry on the next interval. */ }
+      finally { pending = false; }
+    }
+    void sendPresence();
+    const timer = setInterval(sendPresence, 30_000);
+    const listener = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void sendPresence();
+    });
+    return () => { clearInterval(timer); listener.remove(); };
+  }, [user?.role]);
   const [currentScreen, setCurrentScreen] = useState<Screen>('Home');
   const [routeParams, setRouteParams] = useState<any>({});
   const [screenHistory, setScreenHistory] = useState<Screen[]>(['Home']);

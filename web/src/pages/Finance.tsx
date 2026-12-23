@@ -75,15 +75,22 @@ function FinanceOverview({ visible }: { visible: boolean }) {
     const start = new Date(query.start + 'T00:00:00');
     const end = new Date(query.end + 'T00:00:00');
     end.setDate(end.getDate() + 1);
-    api.getFinanceSales(start.toISOString(), end.toISOString())
-      .then((data) => {
-        if (active) setSales(data);
-      })
-      .catch(() => {
-        if (active) setError('Não foi possível carregar o financeiro. Tente atualizar novamente.');
-      });
-
-    return () => { active = false; };
+    let timer: ReturnType<typeof setTimeout>;
+    async function refreshSales() {
+      try {
+        const data = await api.getFinanceSales(start.toISOString(), end.toISOString());
+        if (active) {
+          setSales(data);
+          setError('');
+        }
+      } catch {
+        if (active) setError('Não foi possível carregar o financeiro. Tentando novamente.');
+      } finally {
+        if (active) timer = setTimeout(refreshSales, 5000);
+      }
+    }
+    void refreshSales();
+    return () => { active = false; clearTimeout(timer); };
   }, [query]);
 
   useEffect(() => {

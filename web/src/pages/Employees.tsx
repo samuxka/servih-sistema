@@ -58,8 +58,8 @@ export const Employees: React.FC = () => {
       });
       setEmployees(Array.isArray(data) ? data : []);
     } catch (err: any) {
-      console.error('Erro ao buscar funcionários:', err);
-      setFetchError(err.message || 'Erro ao carregar lista de funcionários');
+      console.error('Erro ao buscar vendedores:', err);
+      setFetchError(err.message || 'Erro ao carregar lista de vendedores');
     } finally {
       setLoading(false);
     }
@@ -114,14 +114,14 @@ export const Employees: React.FC = () => {
         await api.updateEmployee(editingEmployee.id, formData);
       } else {
         if (!formData.password) {
-          throw new Error('A senha é obrigatória para um novo funcionário');
+          throw new Error('A senha é obrigatória para um novo vendedor');
         }
         await api.createEmployee(formData);
       }
       setIsModalOpen(false);
       loadEmployees();
     } catch (err: any) {
-      setFormError(err.message || 'Erro ao salvar funcionário');
+      setFormError(err.message || 'Erro ao salvar vendedor');
     } finally {
       setIsSaving(false);
     }
@@ -135,7 +135,7 @@ export const Employees: React.FC = () => {
       setDeletingEmployee(null);
       loadEmployees();
     } catch (err: any) {
-      alert(err.message || 'Erro ao remover funcionário');
+      alert(err.message || 'Erro ao remover vendedor');
     } finally {
       setIsDeleting(false);
     }
@@ -146,7 +146,7 @@ export const Employees: React.FC = () => {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-800">Gerenciamento de Funcionários</h1>
+          <h1 className="text-xl font-bold text-slate-800">Gerenciamento de Vendedores</h1>
           <p className="text-xs text-slate-500 mt-1">
             Cadastre os vendedores e administradores que terão acesso ao App Mobile e Web
           </p>
@@ -164,7 +164,7 @@ export const Employees: React.FC = () => {
             className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-lg transition-colors"
           >
             <Plus className="w-4 h-4" />
-            <span>Novo Funcionário</span>
+            <span>Novo Vendedor</span>
           </button>
         </div>
       </div>
@@ -202,29 +202,29 @@ export const Employees: React.FC = () => {
           >
             <option value="">Todos os Cargos</option>
             <option value="ADMIN">Administrador</option>
-            <option value="EMPLOYEE">Funcionário (Vendedor)</option>
+            <option value="EMPLOYEE">Vendedor</option>
           </select>
         </div>
       </div>
 
-      {/* Tabela de Funcionários */}
+      {/* Tabela de Vendedores */}
       <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
         {loading ? (
           <div className="p-12 text-center">
             <div className="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-            <p className="text-xs text-slate-400">Carregando lista de funcionários...</p>
+            <p className="text-xs text-slate-400">Carregando lista de vendedores...</p>
           </div>
         ) : employees.length === 0 ? (
           <div className="p-12 text-center">
-            <p className="text-sm font-semibold text-slate-600">Nenhum funcionário encontrado</p>
-            <p className="text-xs text-slate-400 mt-1">Tente ajustar a busca ou clique em 'Novo Funcionário'</p>
+            <p className="text-sm font-semibold text-slate-600">Nenhum vendedor encontrado</p>
+            <p className="text-xs text-slate-400 mt-1">Tente ajustar a busca ou clique em 'Novo Vendedor'</p>
           </div>
         ) : (
-          <div className="overflow-x-auto" role="region" aria-label="Tabela de funcionários" tabIndex={0}>
+          <div className="overflow-x-auto" role="region" aria-label="Tabela de vendedores" tabIndex={0}>
             <table className="min-w-[680px] w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                  <th className="py-3 px-6">Funcionário</th>
+                  <th className="py-3 px-6">Vendedor</th>
                   <th className="py-3 px-6">Contato</th>
                   <th className="py-3 px-6">Cargo / Acesso</th>
                   <th className="py-3 px-6">Vendas Realizadas</th>
@@ -299,7 +299,7 @@ export const Employees: React.FC = () => {
                         <button
                           onClick={() => handleOpenEdit(emp)}
                           className="p-2 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
-                          title="Editar Funcionário"
+                          title="Editar Vendedor"
                         >
                           <Edit className="w-4 h-4" />
                         </button>
@@ -325,7 +325,7 @@ export const Employees: React.FC = () => {
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title={editingEmployee ? 'Editar Funcionário' : 'Novo Funcionário'}
+        title={editingEmployee ? 'Editar Vendedor' : 'Novo Vendedor'}
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <label className="grid gap-1 text-xs font-semibold text-slate-700">
@@ -395,7 +395,7 @@ export const Employees: React.FC = () => {
                 onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                 className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-indigo-500"
               >
-                <option value="EMPLOYEE">Funcionário (Vendedor no App Mobile)</option>
+                <option value="EMPLOYEE">Vendedor no app</option>
                 <option value="ADMIN">Administrador (Acesso Total)</option>
               </select>
             </div>
@@ -438,7 +438,7 @@ export const Employees: React.FC = () => {
               disabled={isSaving}
               className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition-colors disabled:opacity-50"
             >
-              {isSaving ? 'Salvando...' : editingEmployee ? 'Salvar Alterações' : 'Cadastrar Funcionário'}
+              {isSaving ? 'Salvando...' : editingEmployee ? 'Salvar Alterações' : 'Cadastrar Vendedor'}
             </button>
           </div>
         </form>
@@ -449,8 +449,8 @@ export const Employees: React.FC = () => {
         isOpen={Boolean(deletingEmployee)}
         onClose={() => setDeletingEmployee(null)}
         onConfirm={handleDelete}
-        title="Remover Funcionário"
-        message={`Tem certeza que deseja remover o funcionário ${deletingEmployee?.name}? Caso já possua vendas registradas, a conta será apenas desativada para manter os registros contábeis.`}
+        title="Remover Vendedor"
+        message={`Tem certeza que deseja remover o vendedor ${deletingEmployee?.name}? Caso já possua vendas registradas, a conta será apenas desativada para manter os registros contábeis.`}
         isLoading={isDeleting}
       />
     </div>

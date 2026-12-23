@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { AuthenticatedRequest } from '../middlewares/auth';
@@ -17,9 +18,29 @@ async function retryTransaction<T>(operation: () => Promise<T>): Promise<T> {
   }
 }
 
+const saleCounterId = '000000000000000000000002';
+
+class SaleError extends Error {
+  constructor(public readonly status: number, message: string) { super(message); }
+}
+
+function saleScope(user: AuthenticatedRequest['user']): Prisma.SaleWhereInput {
+  if (user?.role === 'ADMIN') return {};
+  return { employeeId: user?.id, client: { is: clientVisibility(user) } };
+}
+
+function saleErrorResponse(res: Response, error: unknown) {
+  if (error instanceof SaleError) {
+    res.status(error.status).json({ error: error.message });
+    return;
+  }
+  console.error('Erro ao alterar venda:', error);
+  res.status(500).json({ error: 'Não foi possível concluir a operação com a venda' });
+}
+
 export const saleController = {
-  // Criar nova venda (usado pelo App Mobile e Web)
-  async create(req: AuthenticatedRequest, res: Response): Promise<void> {
+  // Registrar ou corrigir uma venda.
+  async save(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const employeeId = req.user?.id;
       if (!employeeId) {
@@ -27,12 +48,14 @@ export const saleController = {
         return;
       }
 
+      const saleId = req.params.id;
       const {
         clientId,
         newClient, // Opcional: { name, phone, email, document }
         items,     // [{ productId, quantity }]
         paymentMethod,
         expectedTotalCents,
+        expectedUpdatedAt,
         notes
       } = req.body;
 
@@ -41,7 +64,11 @@ export const saleController = {
         return;
       }
 
-      // 1. Pré-busca de todos os produtos envolvidos FORA da transação (reduz latência de rede no Atlas)
+      if ((saleId && !/^[a-f\d]{24}$/i.test(saleId))
+        || (clientId && (typeof clientId !== 'string' || !/^[a-f\d]{24}$/i.test(clientId)))
+        || (paymentMethod !== undefined && !['PIX', 'DINHEIRO', 'CARTAO_CREDITO', 'CARTAO_DEBITO'].includes(paymentMethod))) {
+        throw new SaleError(400, 'Confira o cliente e a forma de pagamento');
+      }
       const quantities = new Map<string, number>();
       for (const item of items) {
         if (!item || typeof item.productId !== 'string' || !/^[a-f\d]{24}$/i.test(item.productId)
@@ -58,68 +85,44 @@ export const saleController = {
       }
       const normalizedItems = [...quantities].map(([productId, quantity]) => ({ productId, quantity }));
       const productIds = normalizedItems.map((item) => item.productId);
-      const existingProducts = await prisma.product.findMany({
-        where: { id: { in: productIds } }
-      });
-      const productMap = new Map(existingProducts.map((p) => [p.id, p]));
-
-      // 2. Validações preliminares antes de iniciar a transação
-      let calculatedTotal = 0;
-      const saleItemsToCreate: {
-        productId: string;
-        quantity: number;
-        unitPrice: number;
-        subtotal: number;
-      }[] = [];
-
-      for (const item of normalizedItems) {
-        const product = productMap.get(item.productId);
-        if (!product) {
-          res.status(400).json({ error: `Produto com ID ${item.productId} não encontrado` });
-          return;
-        }
-        if (!product.active) {
-          res.status(400).json({ error: `O produto "${product.name}" está inativo` });
-          return;
-        }
-        const quantity = item.quantity;
-        if (quantity <= 0) {
-          res.status(400).json({ error: `Quantidade inválida para o produto "${product.name}"` });
-          return;
-        }
-        if (product.stock < quantity) {
-          res.status(400).json({
-            error: `Estoque insuficiente para "${product.name}". Disponível: ${product.stock}, Solicitado: ${quantity}`
-          });
-          return;
-        }
-
-        const unitPrice = product.price;
-        const subtotal = Number((unitPrice * quantity).toFixed(2));
-        calculatedTotal += subtotal;
-
-        saleItemsToCreate.push({
-          productId: product.id,
-          quantity,
-          unitPrice,
-          subtotal
-        });
-      }
-      const subtotalCents = Math.round(calculatedTotal * 100);
-      const cardFeeCents = isCardPayment(paymentMethod) ? calculateCardFee(subtotalCents, await getCardFee()) : 0;
-      const totalCents = subtotalCents + cardFeeCents;
-      if (cardFeeCents > 2_147_483_647) {
-        res.status(400).json({ error: 'A taxa de cartão excede o valor permitido' });
-        return;
-      }
-      if (isCardPayment(paymentMethod) && expectedTotalCents !== undefined && expectedTotalCents !== totalCents) {
-        res.status(409).json({ error: 'O total no cartão mudou. Confira o novo valor e confirme novamente.' });
-        return;
-      }
-
-      // 3. Transação atômica rápida com timeout estendido para conexões remotas (ex: MongoDB Atlas)
+      const method = paymentMethod ?? 'PIX';
+      const fee = isCardPayment(method) ? await getCardFee() : null;
       const result = await retryTransaction(() => prisma.$transaction(
         async (tx) => {
+          const previous = saleId ? await tx.sale.findFirst({
+            where: { id: saleId, ...saleScope(req.user), status: { in: ['PENDING_PAYMENT', 'COMPLETED'] } },
+            include: { items: true }
+          }) : null;
+          if (saleId && !previous) throw new SaleError(404, 'Venda não encontrada');
+          if (previous && expectedUpdatedAt !== undefined && expectedUpdatedAt !== previous.updatedAt.toISOString()) {
+            throw new SaleError(412, 'Esta venda mudou. Volte ao histórico e abra a venda novamente.');
+          }
+
+          const oldItems = new Map((previous?.items ?? []).map((item) => [item.productId, item]));
+          const oldQuantities = new Map<string, number>();
+          for (const item of previous?.items ?? []) {
+            oldQuantities.set(item.productId, (oldQuantities.get(item.productId) ?? 0) + item.quantity);
+          }
+
+          const products = await tx.product.findMany({ where: { id: { in: productIds } } });
+          const productMap = new Map(products.map((product) => [product.id, product]));
+          const saleItemsToCreate = normalizedItems.map(({ productId, quantity }) => {
+            const product = productMap.get(productId);
+            if (!product) throw new SaleError(400, 'Produto não encontrado');
+            const unitPrice = oldItems.get(productId)?.unitPrice ?? product.price;
+            return { productId, quantity, unitPrice, subtotal: Number((unitPrice * quantity).toFixed(2)) };
+          });
+          const subtotalCents = saleItemsToCreate.reduce((sum, item) => sum + Math.round(item.subtotal * 100), 0);
+          const itemsChanged = oldQuantities.size !== quantities.size ||
+            [...quantities].some(([id, quantity]) => oldQuantities.get(id) !== quantity);
+          const samePayment = previous && !itemsChanged && previous.paymentMethod === method;
+          const cardFeeCents = samePayment ? previous.cardFeeCents ?? 0 : fee ? calculateCardFee(subtotalCents, fee) : 0;
+          const totalCents = samePayment ? Math.round(previous.totalAmount * 100) : subtotalCents + cardFeeCents;
+          if (cardFeeCents > 2_147_483_647) throw new SaleError(400, 'A taxa de cartão excede o valor permitido');
+          if (fee && expectedTotalCents !== undefined && expectedTotalCents !== totalCents) {
+            throw new SaleError(409, 'O total no cartão mudou. Confira o novo valor e confirme novamente.');
+          }
+
           let finalClientId = clientId;
 
           if (finalClientId) {
@@ -127,7 +130,7 @@ export const saleController = {
               where: { id: finalClientId, ...clientVisibility(req.user) },
               select: { id: true }
             });
-            if (!client) throw new Error('Cliente não encontrado ou sem acesso');
+            if (!client) throw new SaleError(400, 'Cliente não encontrado ou sem acesso');
           }
 
           // Se enviou dados para criar cliente na hora
@@ -146,32 +149,51 @@ export const saleController = {
           }
 
           if (!finalClientId) {
-            throw new Error('Cliente não selecionado ou dados do novo cliente incompletos');
+            throw new SaleError(400, 'Cliente não selecionado ou dados do novo cliente incompletos');
           }
 
-          for (const item of saleItemsToCreate) {
+          for (const productId of new Set([...oldQuantities.keys(), ...quantities.keys()])) {
+            const delta = (quantities.get(productId) ?? 0) - (oldQuantities.get(productId) ?? 0);
+            if (!delta) continue;
             const result = await tx.product.updateMany({
-              where: { id: item.productId, active: true, stock: { gte: item.quantity } },
-              data: { stock: { decrement: item.quantity } }
+              where: { id: productId, ...(delta > 0 ? { active: true, stock: { gte: delta } } : {}) },
+              data: { stock: { increment: -delta } }
             });
-            if (result.count !== 1) throw new Error('Estoque insuficiente ou produto indisponível');
+            if (result.count !== 1) throw new SaleError(400, 'Estoque insuficiente ou produto indisponível');
           }
 
-          const counterId = '000000000000000000000002';
-          const existingCounter = await tx.counter.findUnique({ where: { id: counterId } });
+          if (previous) {
+            const payment = {
+              totalAmount: totalCents / 100,
+              paymentMethod: method,
+              status: samePayment && finalClientId === previous.clientId ? previous.status : 'PENDING_PAYMENT',
+              createdAt: previous.createdAt
+            };
+            if (itemsChanged) await tx.saleItem.deleteMany({ where: { saleId: previous.id } });
+            return tx.sale.update({
+              where: { id: previous.id },
+              data: {
+                ...payment, clientId: finalClientId, cardFeeCents, notes: notes || null,
+                ...(itemsChanged ? { items: { create: saleItemsToCreate } } : {}),
+                financeEntry: { upsert: { create: payment, update: payment } }
+              }
+            });
+          }
+
+          const existingCounter = await tx.counter.findUnique({ where: { id: saleCounterId } });
           const lastSale = existingCounter ? null : await tx.sale.findFirst({
             orderBy: { saleNumber: 'desc' }, select: { saleNumber: true }
           });
           const counter = await tx.counter.upsert({
-            where: { id: counterId },
-            create: { id: counterId, value: (lastSale?.saleNumber ?? 0) + 1 },
+            where: { id: saleCounterId },
+            create: { id: saleCounterId, value: (lastSale?.saleNumber ?? 0) + 1 },
             update: { value: { increment: 1 } }
           });
           const saleNumber = counter.value;
           const createdAt = new Date();
           const payment = {
             totalAmount: totalCents / 100,
-            paymentMethod: paymentMethod || 'PIX',
+            paymentMethod: method,
             status: 'PENDING_PAYMENT',
             createdAt
           };
@@ -211,10 +233,44 @@ export const saleController = {
         }
       ));
 
-      res.status(201).json(result);
-    } catch (error: any) {
-      console.error('Erro ao registrar venda:', error);
-      res.status(400).json({ error: error.message || 'Erro ao registrar venda' });
+      res.status(saleId ? 200 : 201).json(result);
+    } catch (error) {
+      saleErrorResponse(res, error);
+    }
+  },
+
+  async remove(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      if (!/^[a-f\d]{24}$/i.test(id)) throw new SaleError(404, 'Venda não encontrada');
+      await retryTransaction(() => prisma.$transaction(async (tx) => {
+        const sale = await tx.sale.findFirst({
+          where: { id, ...saleScope(req.user), status: { in: ['PENDING_PAYMENT', 'COMPLETED'] } },
+          include: { items: true }
+        });
+        if (!sale) throw new SaleError(404, 'Venda não encontrada');
+        for (const item of sale.items) {
+          await tx.product.update({ where: { id: item.productId }, data: { stock: { increment: item.quantity } } });
+        }
+        await tx.saleItem.deleteMany({ where: { saleId: id } });
+        await tx.financeEntry.deleteMany({ where: { saleId: id } });
+        await tx.sale.delete({ where: { id } });
+      }));
+      res.sendStatus(204);
+    } catch (error) {
+      saleErrorResponse(res, error);
+    }
+  },
+
+  async latestNumber(_req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const counter = await prisma.counter.findUnique({ where: { id: saleCounterId } });
+      const latest = counter ?? await prisma.sale.findFirst({
+        orderBy: { saleNumber: 'desc' }, select: { saleNumber: true }
+      });
+      res.json({ number: latest && ('value' in latest ? latest.value : latest.saleNumber) || 0 });
+    } catch (error) {
+      saleErrorResponse(res, error);
     }
   },
 
@@ -301,54 +357,53 @@ export const saleController = {
     try {
       const { id } = req.params;
 
-      const sale = await prisma.sale.findUnique({
-        where: { id }
-      });
+      const updated = await retryTransaction(() => prisma.$transaction(async (tx) => {
+        const sale = await tx.sale.findUnique({
+          where: { id }
+        });
 
-      if (!sale) {
-        res.status(404).json({ error: 'Venda não encontrada' });
-        return;
-      }
-
-      if (sale.status === 'COMPLETED') {
-        res.status(400).json({ error: 'O pagamento desta venda já foi confirmado anteriormente' });
-        return;
-      }
-
-      const updatedAt = new Date();
-      const updated = await prisma.sale.update({
-        where: { id },
-        data: {
-          status: 'COMPLETED',
-          updatedAt,
-          financeEntry: {
-            upsert: {
-              create: {
-                totalAmount: sale.totalAmount,
-                paymentMethod: sale.paymentMethod,
-                status: 'COMPLETED',
-                createdAt: sale.createdAt,
-                updatedAt
-              },
-              update: { status: 'COMPLETED', updatedAt }
-            }
-          }
-        },
-        include: {
-          employee: { select: { id: true, name: true, email: true, phone: true } },
-          client: true,
-          items: {
-            include: {
-              product: { select: productDetails }
-            }
-          }
+        if (!sale) {
+          throw new SaleError(404, 'Venda não encontrada');
         }
-      });
 
+        if (sale.status !== 'PENDING_PAYMENT') {
+          throw new SaleError(409, 'Esta venda não está aguardando confirmação');
+        }
+
+        const updatedAt = new Date();
+        return tx.sale.update({
+          where: { id },
+          data: {
+            status: 'COMPLETED',
+            updatedAt,
+            financeEntry: {
+              upsert: {
+                create: {
+                  totalAmount: sale.totalAmount,
+                  paymentMethod: sale.paymentMethod,
+                  status: 'COMPLETED',
+                  createdAt: sale.createdAt,
+                  updatedAt
+                },
+                update: { status: 'COMPLETED', updatedAt }
+              }
+            }
+          },
+          include: {
+            employee: { select: { id: true, name: true, email: true, phone: true } },
+            client: true,
+            items: {
+              include: {
+                product: { select: productDetails }
+              }
+            }
+          }
+        });
+
+      }));
       res.json(updated);
-    } catch (error: any) {
-      console.error('Erro ao confirmar pagamento:', error);
-      res.status(500).json({ error: error.message || 'Erro ao confirmar pagamento' });
+    } catch (error) {
+      saleErrorResponse(res, error);
     }
   },
 

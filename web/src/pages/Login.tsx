@@ -56,7 +56,7 @@ export const Login: React.FC = () => {
           <p className="text-xs text-slate-400 mt-1">
             {isRegistering
               ? 'Configure a primeira conta de administrador para acessar o sistema'
-              : 'Gerencie funcionários, produtos, clientes e vendas'}
+              : 'Gerencie vendedores, produtos, clientes e vendas'}
           </p>
 
           <div className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded bg-slate-800 border border-slate-700 text-slate-300 text-xs font-medium">

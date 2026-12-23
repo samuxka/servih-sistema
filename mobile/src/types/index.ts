@@ -35,12 +35,18 @@ export interface CartItem {
   quantity: number;
 }
 
+export type PaymentMethod = 'PIX' | 'DINHEIRO' | 'CARTAO_CREDITO' | 'CARTAO_DEBITO';
+
 export interface Sale {
   id: string;
   saleNumber: number;
   totalAmount: number;
-  paymentMethod: string;
+  paymentMethod: PaymentMethod;
+  status: string;
+  cardFeeCents?: number | null;
+  notes?: string | null;
   createdAt: string;
+  updatedAt: string;
   client: {
     id: string;
     name: string;
@@ -55,8 +61,6 @@ export interface Sale {
     quantity: number;
     unitPrice: number;
     subtotal: number;
-    product: {
-      name: string;
-    };
+    product: Product;
   }[];
 }
