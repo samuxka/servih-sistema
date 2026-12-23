@@ -37,7 +37,6 @@ export const Products: React.FC = () => {
     stock: '',
     category: 'Geral',
     sku: '',
-    imageUrl: '',
     images: [] as string[],
     hidePrice: false,
     active: true
@@ -96,7 +95,6 @@ export const Products: React.FC = () => {
       stock: '10',
       category: categories[0] || 'Geral',
       sku: '',
-      imageUrl: '',
       images: [],
       hidePrice: false,
       active: true
@@ -108,9 +106,7 @@ export const Products: React.FC = () => {
   const handleOpenEdit = (prod: Product) => {
     setEditingProduct(prod);
     setPricing(prod.pricing ? pricingDraft(prod.pricing) : null);
-    const existingImages = prod.images && prod.images.length > 0
-      ? prod.images
-      : (prod.imageUrl ? [prod.imageUrl] : []);
+    const existingImages = [...new Set([...(prod.imageUrl ? [prod.imageUrl] : []), ...(prod.images ?? [])])];
 
     setFormData({
       name: prod.name,
@@ -119,7 +115,6 @@ export const Products: React.FC = () => {
       stock: String(prod.stock),
       category: prod.category,
       sku: prod.sku || '',
-      imageUrl: prod.imageUrl || '',
       images: existingImages,
       hidePrice: prod.hidePrice ?? false,
       active: prod.active
@@ -130,6 +125,7 @@ export const Products: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (uploadingImage || isSaving) return;
     setFormError('');
     setIsSaving(true);
 
@@ -143,7 +139,7 @@ export const Products: React.FC = () => {
         stock: parseInt(formData.stock, 10) || 0,
         category: formData.category,
         sku: formData.sku || null,
-        imageUrl: formData.images.length > 0 ? formData.images[0] : (formData.imageUrl || null),
+        imageUrl: formData.images[0] ?? null,
         images: formData.images,
         hidePrice: formData.hidePrice,
         active: formData.active
@@ -350,7 +346,9 @@ export const Products: React.FC = () => {
       {/* Modal de Criação / Edição */}
       <Modal
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        onClose={() => {
+          if (!uploadingImage && !isSaving) setIsModalOpen(false);
+        }}
         title={editingProduct ? 'Editar Produto' : 'Cadastrar Novo Produto'}
       >
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -442,38 +440,38 @@ export const Products: React.FC = () => {
               <label className="block text-xs font-semibold text-slate-700">
                 Fotos do Produto ({formData.images.length})
               </label>
-              <span className="text-[10px] text-slate-400">Você pode adicionar múltiplas fotos</span>
             </div>
 
             {/* Grid de Fotos Carregadas */}
             {formData.images.length > 0 && (
               <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 mb-3">
                 {formData.images.map((imgUrl, index) => (
-                  <div key={index} className="relative group border border-slate-200 rounded-xl overflow-hidden aspect-square bg-slate-50">
-                    <img
-                      src={api.getImageUrl(imgUrl)}
-                      alt={`Foto ${index + 1}`}
-                      className="w-full h-full object-cover"
-                    />
-                    {index === 0 && (
-                      <span className="absolute top-1 left-1 bg-indigo-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded">
-                        Principal
-                      </span>
-                    )}
+                  <div key={imgUrl} className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                    <img src={api.getImageUrl(imgUrl)} alt={`Foto ${index + 1}`} className="aspect-square w-full object-cover" />
                     <button
                       type="button"
-                      onClick={() => {
-                        const updated = formData.images.filter((_, i) => i !== index);
-                        setFormData({
-                          ...formData,
-                          images: updated,
-                          imageUrl: updated[0] || ''
-                        });
-                      }}
+                      disabled={isSaving}
+                      onClick={() => setFormData((previous) => ({
+                        ...previous,
+                        images: previous.images.filter((url) => url !== imgUrl)
+                      }))}
                       className="absolute top-1 right-1 p-1 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
-                      title="Remover foto"
+                      aria-label={`Remover foto ${index + 1}`}
                     >
-                      <X className="w-3 h-3" />
+                      <X className="w-3 h-3" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isSaving}
+                      aria-pressed={index === 0}
+                      aria-label={`Usar foto ${index + 1} como capa`}
+                      onClick={() => setFormData((previous) => ({
+                        ...previous,
+                        images: [imgUrl, ...previous.images.filter((url) => url !== imgUrl)]
+                      }))}
+                      className={`w-full px-1 py-2 text-[10px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-600 ${index === 0 ? 'bg-indigo-100 text-indigo-800' : 'bg-white text-slate-700 hover:bg-indigo-50'}`}
+                    >
+                      {index === 0 ? 'Capa' : 'Usar como capa'}
                     </button>
                   </div>
                 ))}
@@ -491,7 +489,7 @@ export const Products: React.FC = () => {
                 type="file"
                 multiple
                 accept="image/*"
-                disabled={uploadingImage}
+                disabled={uploadingImage || isSaving}
                 className="hidden"
                 onChange={async (e) => {
                   const files = Array.from(e.target.files || []);
@@ -500,11 +498,9 @@ export const Products: React.FC = () => {
                     setUploadingImage(true);
                     setFormError('');
                     const res = await api.uploadMultipleImages(files);
-                    const newImages = [...formData.images, ...res.images];
                     setFormData((prev) => ({
                       ...prev,
-                      images: newImages,
-                      imageUrl: newImages[0] || ''
+                      images: [...new Set([...prev.images, ...res.images])]
                     }));
                   } catch (err: any) {
                     setFormError(err.message || 'Erro ao fazer upload das imagens');
@@ -545,13 +541,14 @@ export const Products: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
-              className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+              disabled={isSaving || uploadingImage}
+              className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors disabled:opacity-50"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              disabled={isSaving}
+              disabled={isSaving || uploadingImage}
               className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition-colors disabled:opacity-50"
             >
               {isSaving ? 'Salvando...' : editingProduct ? 'Salvar Alterações' : 'Cadastrar Produto'}
