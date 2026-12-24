@@ -99,6 +99,7 @@ export interface Sale {
   status: 'PENDING_PAYMENT' | 'COMPLETED' | 'CANCELLED';
   notes?: string | null;
   createdAt: string;
+  updatedAt?: string;
   employeeId: string;
   employee: {
     id: string;

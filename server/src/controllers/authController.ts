@@ -75,9 +75,9 @@ export const authController = {
 
   async login(req: Request, res: Response): Promise<void> {
     try {
-      const { email, password } = req.body;
+      const { email, password, portal } = req.body ?? {};
 
-      if (!email || !password) {
+      if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
         res.status(400).json({ error: 'E-mail e senha são obrigatórios' });
         return;
       }
@@ -100,6 +100,18 @@ export const authController = {
 
       if (!isPasswordValid) {
         res.status(401).json({ error: 'Credenciais inválidas' });
+        return;
+      }
+
+      if (portal !== undefined && portal !== 'admin' && portal !== 'seller') {
+        res.status(400).json({ error: 'Área de acesso inválida' });
+        return;
+      }
+
+      if ((portal === 'admin' && user.role !== 'ADMIN') || (portal === 'seller' && user.role !== 'EMPLOYEE')) {
+        res.status(403).json({ error: portal === 'admin'
+          ? 'Use a Área do Vendedor para entrar com esta conta.'
+          : 'Use o painel administrativo para entrar com esta conta.' });
         return;
       }
 

@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { sellerPortal } from './services/portal';
+import { SellerPortal } from './pages/SellerPortal';
 import { Login } from './pages/Login';
 import { Sidebar } from './components/Sidebar';
 import { Navbar } from './components/Navbar';
@@ -72,9 +74,7 @@ const MainLayout: React.FC = () => {
     );
   }
 
-  if (!user) {
-    return <Login />;
-  }
+  if (!user || !isAdmin) return <Login />;
 
   const tabTitles: Record<string, { title: string; subtitle: string }> = {
     dashboard: {
@@ -104,7 +104,7 @@ const MainLayout: React.FC = () => {
     }
   };
 
-  const activeTab = (currentTab === 'finance' || currentTab === 'site') && !isAdmin ? 'dashboard' : currentTab;
+  const activeTab = currentTab;
   const currentInfo = tabTitles[activeTab] || { title: 'Servih', subtitle: '' };
 
   return (
@@ -160,7 +160,7 @@ const MainLayout: React.FC = () => {
 export function App() {
   return (
     <AuthProvider>
-      <MainLayout />
+      {sellerPortal ? <SellerPortal /> : <MainLayout />}
     </AuthProvider>
   );
 }

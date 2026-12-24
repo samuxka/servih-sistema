@@ -51,7 +51,7 @@ export const productController = {
       const categoryStr = category && String(category).trim() !== '' && String(category) !== 'undefined' && String(category) !== 'Todas' ? String(category).trim() : null;
 
       const where: any = {};
-      if (activeOnly === 'true') {
+      if (req.user?.role !== 'ADMIN' || activeOnly === 'true') {
         where.active = true;
       }
       if (categoryStr) {
@@ -78,9 +78,10 @@ export const productController = {
     }
   },
 
-  async getCategories(req: Request, res: Response): Promise<void> {
+  async getCategories(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const categories = await prisma.product.findMany({
+        where: req.user?.role === 'ADMIN' ? {} : { active: true },
         select: { category: true },
         distinct: ['category']
       });
@@ -98,7 +99,7 @@ export const productController = {
         select: { ...productDetails, pricing: req.user?.role === 'ADMIN' }
       });
 
-      if (!product) {
+      if (!product || (!product.active && req.user?.role !== 'ADMIN')) {
         res.status(404).json({ error: 'Produto não encontrado' });
         return;
       }

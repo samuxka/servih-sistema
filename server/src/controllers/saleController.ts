@@ -262,6 +262,29 @@ export const saleController = {
     }
   },
 
+  async getMyDailySummary(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const start = new Date(String(req.query.start ?? ''));
+    const end = new Date(String(req.query.end ?? ''));
+    const duration = end.getTime() - start.getTime();
+    if (!(duration > 0 && duration <= 25 * 60 * 60 * 1000)) {
+      res.status(400).json({ error: 'Período inválido' });
+      return;
+    }
+    try {
+      const sales = await prisma.sale.aggregate({
+        where: {
+          ...saleScope(req.user), employeeId: req.user?.id,
+          status: { in: ['PENDING_PAYMENT', 'COMPLETED'] },
+          createdAt: { gte: start, lt: end }
+        },
+        _count: true, _sum: { totalAmount: true }
+      });
+      res.json({ count: sales._count, total: sales._sum.totalAmount ?? 0 });
+    } catch (error) {
+      saleErrorResponse(res, error);
+    }
+  },
+
   async latestNumber(_req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const counter = await prisma.counter.findUnique({ where: { id: saleCounterId } });

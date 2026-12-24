@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { sellerPortal } from '../services/portal';
 import { api } from '../services/api';
-import { Lock, Mail, ArrowRight, User, Phone, AlertCircle, Database } from 'lucide-react';
+import { Lock, Mail, ArrowRight, User, Phone, AlertCircle } from 'lucide-react';
 
 export const Login: React.FC = () => {
   const { login, registerAdmin } = useAuth();
@@ -15,6 +16,7 @@ export const Login: React.FC = () => {
   const [needsSetup, setNeedsSetup] = useState(false);
 
   useEffect(() => {
+    if (sellerPortal) return;
     api.getSetupStatus()
       .then((res) => {
         if (res.needsSetup) {
@@ -51,18 +53,17 @@ export const Login: React.FC = () => {
             <img src="/servih-logo.png" alt="" className="h-full w-full rounded-lg bg-white object-contain" />
           </div>
           <h1 className="text-xl font-bold text-white tracking-wide">
-            {isRegistering ? 'Criar Primeiro Administrador' : 'Painel Administrativo'}
+            {isRegistering ? 'Criar Primeiro Administrador' : sellerPortal ? 'Área do Vendedor' : 'Painel Administrativo'}
           </h1>
           <p className="text-xs text-slate-400 mt-1">
             {isRegistering
               ? 'Configure a primeira conta de administrador para acessar o sistema'
-              : 'Gerencie vendedores, produtos, clientes e vendas'}
+              : sellerPortal ? 'Acesse sua carteira de clientes e suas vendas' : 'Acesso exclusivo para administradores'}
           </p>
 
-          <div className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded bg-slate-800 border border-slate-700 text-slate-300 text-xs font-medium">
-            <Database className="w-3.5 h-3.5 text-slate-400" />
-            <span>MongoDB Atlas Conectado</span>
-          </div>
+          <a className="mt-4 inline-block text-sm font-medium text-indigo-300 hover:underline" href={sellerPortal ? '/' : '/vendedores'}>
+            {sellerPortal ? 'Painel administrativo' : 'Entrar na área do vendedor'}
+          </a>
         </div>
 
         {error && (

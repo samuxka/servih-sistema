@@ -39,11 +39,11 @@ employeeRoutes.get('/online', requireAdmin, async (_req, res) => {
   }
 });
 
-employeeRoutes.get('/', employeeController.list);
+employeeRoutes.get('/', requireAdmin, employeeController.list);
 employeeRoutes.get('/me/commission', employeeController.getMyMonthlyCommission);
 employeeRoutes.get('/:id/report', requireAdmin, employeeController.getReport);
 employeeRoutes.put('/:id/commission', requireAdmin, employeeController.updateCommission);
-employeeRoutes.get('/:id', employeeController.getById);
+employeeRoutes.get('/:id', requireAdmin, employeeController.getById);
 employeeRoutes.post('/', requireAdmin, employeeController.create);
 employeeRoutes.put('/:id', requireAdmin, employeeController.update);
 employeeRoutes.delete('/:id', requireAdmin, employeeController.delete);
