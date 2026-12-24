@@ -26,6 +26,7 @@ function errorMessage(error: unknown) {
 
 export function SellerPortal() {
   const { user, loading } = useAuth();
+  useEffect(() => { document.title = 'Servih - Área do Vendedor'; }, []);
   if (loading) return <p role="status" className="p-8 text-slate-600">Carregando sua sessão…</p>;
   if (user?.role !== 'EMPLOYEE') return <Login />;
   return <SellerWorkspace key={user.id} name={user.name} />;

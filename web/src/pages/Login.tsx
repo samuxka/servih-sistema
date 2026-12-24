@@ -161,7 +161,7 @@ export const Login: React.FC = () => {
           </button>
         </form>
 
-        {!needsSetup && (
+        {!sellerPortal && !needsSetup && (
           <div className="mt-6 text-center">
             <button
               type="button"
