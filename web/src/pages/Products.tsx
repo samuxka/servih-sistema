@@ -38,6 +38,7 @@ export const Products: React.FC = () => {
     category: 'Geral',
     sku: '',
     images: [] as string[],
+    instagramUrl: '',
     hidePrice: false,
     active: true
   });
@@ -96,6 +97,7 @@ export const Products: React.FC = () => {
       category: categories[0] || 'Geral',
       sku: '',
       images: [],
+      instagramUrl: '',
       hidePrice: false,
       active: true
     });
@@ -116,6 +118,7 @@ export const Products: React.FC = () => {
       category: prod.category,
       sku: prod.sku || '',
       images: existingImages,
+      instagramUrl: prod.instagramUrl ?? '',
       hidePrice: prod.hidePrice ?? false,
       active: prod.active
     });
@@ -141,6 +144,7 @@ export const Products: React.FC = () => {
         sku: formData.sku || null,
         imageUrl: formData.images[0] ?? null,
         images: formData.images,
+        instagramUrl: formData.instagramUrl.trim() || null,
         hidePrice: formData.hidePrice,
         active: formData.active
       };
@@ -397,6 +401,15 @@ export const Products: React.FC = () => {
               onChange={e => setFormData({ ...formData, hidePrice: e.target.checked })}
               className="h-4 w-4 accent-indigo-600" />
             Ocultar preço no site
+          </label>
+
+          <label className="grid gap-1.5 text-xs font-semibold text-slate-700">
+            Link da publicação no Instagram
+            <input type="url" maxLength={2048} value={formData.instagramUrl}
+              onChange={e => setFormData({ ...formData, instagramUrl: e.target.value })}
+              placeholder="https://www.instagram.com/p/..."
+              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 font-normal" />
+            <span className="font-normal text-slate-500">Opcional. Aceita links de publicações e Reels.</span>
           </label>
 
           <label className="grid gap-1.5 text-xs font-semibold text-slate-700">

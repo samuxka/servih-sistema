@@ -11,6 +11,17 @@ async function resolvePricing(input: unknown) {
   return applyProductDefaults(parsed.pricing, defaults.adjustments, defaults.rbt12Cents);
 }
 
+function parseInstagramUrl(value: unknown): string | null {
+  if (value === null || (typeof value === 'string' && !value.trim())) return null;
+  if (typeof value !== 'string' || value.length > 2048) throw new Error('Instagram inválido');
+  const url = new URL(value.trim());
+  if (url.protocol !== 'https:' || !['instagram.com', 'www.instagram.com'].includes(url.hostname)
+    || url.username || url.password || url.port || !/^\/(p|reel|reels|tv)\/[\w-]+\/?$/.test(url.pathname)) {
+    throw new Error('Instagram inválido');
+  }
+  return `https://www.instagram.com${url.pathname}`;
+}
+
 export const productController = {
   async listPublic(_req: Request, res: Response): Promise<void> {
     try {
@@ -26,6 +37,7 @@ export const productController = {
           stock: true,
           imageUrl: true,
           images: true,
+          instagramUrl: true,
           hidePrice: true
         }
       });
@@ -113,7 +125,14 @@ export const productController = {
 
   async create(req: Request, res: Response): Promise<void> {
     try {
-      const { name, description, price, pricing, stock, category, sku, imageUrl, images, active, hidePrice } = req.body;
+      const { name, description, price, pricing, stock, category, sku, imageUrl, images, active, hidePrice, instagramUrl } = req.body;
+      let instagram: string | null | undefined;
+      try {
+        instagram = instagramUrl === undefined ? undefined : parseInstagramUrl(instagramUrl);
+      } catch {
+        res.status(400).json({ error: 'Informe um link HTTPS de uma publicação ou Reel do Instagram.' });
+        return;
+      }
       const calculated = pricing == null ? null : await resolvePricing(pricing);
       if (pricing != null && !calculated) {
         res.status(400).json({ error: 'Confira o preço de compra e os valores adicionados' });
@@ -160,6 +179,7 @@ export const productController = {
           sku: sku ? String(sku).trim() : null,
           imageUrl: mainImage,
           images: imagesList,
+          instagramUrl: instagram,
           hidePrice: hidePrice === true,
           active: active !== undefined ? Boolean(active) : true
         }
@@ -175,7 +195,14 @@ export const productController = {
   async update(req: Request, res: Response): Promise<void> {
     try {
       const { id } = req.params;
-      const { name, description, price, pricing, stock, category, sku, imageUrl, images, active, hidePrice } = req.body;
+      const { name, description, price, pricing, stock, category, sku, imageUrl, images, active, hidePrice, instagramUrl } = req.body;
+      let instagram: string | null | undefined;
+      try {
+        instagram = instagramUrl === undefined ? undefined : parseInstagramUrl(instagramUrl);
+      } catch {
+        res.status(400).json({ error: 'Informe um link HTTPS de uma publicação ou Reel do Instagram.' });
+        return;
+      }
       const calculated = pricing == null ? null : await resolvePricing(pricing);
       if ((pricing != null && !calculated) || (!calculated && price !== undefined
         && (price === null || !Number.isFinite(Number(price)) || Number(price) < 0))) {
@@ -230,6 +257,7 @@ export const productController = {
           sku: sku !== undefined ? (sku ? String(sku).trim() : null) : product.sku,
           imageUrl: mainImage,
           images: imagesList,
+          instagramUrl: instagram,
           hidePrice: typeof hidePrice === 'boolean' ? hidePrice : product.hidePrice,
           active: active !== undefined ? Boolean(active) : product.active
         }

@@ -92,6 +92,7 @@ interface SaleData {
 }
 
 export const mobileApi = {
+  getAffiliateLink: () => request<{ url: string }>('/affiliates/me/link'),
   // Login
   login: (email: string, password: string) =>
     request<{ token: string; user: User }>('/auth/login', {

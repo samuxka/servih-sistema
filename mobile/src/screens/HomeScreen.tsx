@@ -7,7 +7,9 @@ import {
   ScrollView,
   RefreshControl,
   Platform,
-  StatusBar
+  StatusBar,
+  Alert,
+  Share
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
@@ -41,6 +43,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   useEffect(() => {
     loadMyStats();
   }, []);
+
+  const [sharingLink, setSharingLink] = useState(false);
+
+  async function shareAffiliateLink() {
+    setSharingLink(true);
+    try {
+      const { url } = await mobileApi.getAffiliateLink();
+      await Share.share({ message: `Conheça os produtos Servih: ${url}` });
+    } catch (error) {
+      if (!(error instanceof SessionExpiredError)) {
+        Alert.alert('Link de afiliado', error instanceof Error ? error.message : 'Não foi possível compartilhar o link.');
+      }
+    } finally {
+      setSharingLink(false);
+    }
+  }
 
   const formatCurrency = (val: number) => {
     return `R$ ${val.toFixed(2).replace('.', ',')}`;
@@ -135,6 +153,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
               <Text style={styles.historyButtonTitle}>Financeiro</Text>
             </View>
           </View>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.historyButton} onPress={shareAffiliateLink} disabled={sharingLink}
+          accessibilityRole="button" accessibilityState={{ busy: sharingLink, disabled: sharingLink }}>
+          <Text style={styles.historyButtonTitle}>{sharingLink ? 'Carregando link…' : 'Compartilhar meu link de afiliado'}</Text>
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>

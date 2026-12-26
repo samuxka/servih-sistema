@@ -74,6 +74,16 @@ export interface SaleDraft {
 }
 
 export const api = {
+  getAffiliateLink: (sellerId?: string) => request<{ url: string }>(
+    sellerId ? `/affiliates/sellers/${sellerId}/link` : '/affiliates/me/link'
+  ),
+  getAffiliateContacts: () => request<{ id: string; sellerName: string; createdAt: string; saleId: string | null }[]>('/affiliates/contacts'),
+  attributeAffiliateSale: (saleId: string, code: string) =>
+    request<Pick<Sale, 'affiliateContactId' | 'affiliateSellerName'>>(`/affiliates/sales/${saleId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ code }),
+    }),
+
   getSiteSettings: () => request<SiteSettings>('/site'),
   saveSiteSettings: (settings: SiteSettings) => request<SiteSettings>('/site', {
     method: 'PUT', body: JSON.stringify(settings),

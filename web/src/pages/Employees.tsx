@@ -1,3 +1,4 @@
+import { AffiliateLink } from '../components/AffiliateLink';
 import React, { useState, useEffect } from 'react';
 import { 
   Plus, 
@@ -295,7 +296,8 @@ export const Employees: React.FC = () => {
                     </td>
 
                     <td className="py-4 px-6 text-right">
-                      <div className="flex items-center justify-end gap-2">
+                      <div className="flex items-start justify-end gap-2">
+                        {emp.role === 'EMPLOYEE' && emp.active && <AffiliateLink sellerId={emp.id} />}
                         <button
                           onClick={() => handleOpenEdit(emp)}
                           className="p-2 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"

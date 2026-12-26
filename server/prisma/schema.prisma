@@ -36,6 +36,7 @@ model Product {
   sku         String?  @unique
   imageUrl    String?
   images      String[] @default([])
+  instagramUrl String?
   hidePrice   Boolean  @default(false)
   active      Boolean  @default(true)
   createdAt   DateTime @default(now())
@@ -72,6 +73,10 @@ model Sale {
   notes         String?
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
+
+  affiliateSellerId String? @db.ObjectId
+  affiliateContactId String?
+  affiliateSellerName String?
 
   employeeId    String     @db.ObjectId
   employee      User       @relation(fields: [employeeId], references: [id])
@@ -146,4 +151,15 @@ model SiteSettings {
   stats     Json?
   aboutPt   String?
   aboutEn   String?
+}
+
+model AffiliateContact {
+  id         String   @id @default(uuid()) @map("_id")
+  sellerId   String   @db.ObjectId
+  sellerName String
+  createdAt  DateTime @default(now())
+  saleId     String?  @db.ObjectId
+
+  @@index([createdAt])
+  @@index([sellerId])
 }

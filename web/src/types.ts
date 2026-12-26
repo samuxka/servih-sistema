@@ -46,6 +46,7 @@ export interface Product {
   imageUrl?: string | null;
   images?: string[];
   hidePrice?: boolean;
+  instagramUrl?: string | null;
   active: boolean;
   createdAt?: string;
   updatedAt?: string;
@@ -91,6 +92,8 @@ export interface SaleItem {
 }
 
 export interface Sale {
+  affiliateContactId?: string | null;
+  affiliateSellerName?: string | null;
   id: string;
   saleNumber: number;
   totalAmount: number;

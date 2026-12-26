@@ -1,3 +1,4 @@
+import { AffiliateContacts, AffiliateSaleForm } from '../components/AffiliateSales';
 import React, { useState, useEffect } from 'react';
 import { 
   ShoppingBag, 
@@ -117,6 +118,8 @@ export const Sales: React.FC = () => {
           <span>{isRefreshing ? 'Atualizando...' : 'Atualizar Lista'}</span>
         </button>
       </div>
+
+      <AffiliateContacts />
 
       {/* Busca */}
       <div className="bg-white p-4 rounded-xl border border-slate-200 flex flex-col sm:flex-row gap-4 items-center justify-between">
@@ -267,6 +270,11 @@ export const Sales: React.FC = () => {
                 )}
               </div>
             </div>
+
+            <AffiliateSaleForm key={selectedSale.id} sale={selectedSale} onSaved={result => {
+              setSelectedSale(current => current?.id === selectedSale.id ? { ...current, ...result } : current);
+              void loadSales();
+            }} />
 
             {/* Informações de Vendedor e Cliente */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

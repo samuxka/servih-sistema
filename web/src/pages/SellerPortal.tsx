@@ -1,3 +1,4 @@
+import { AffiliateLink } from '../components/AffiliateLink';
 import { useEffect, useState } from 'react';
 import { BookOpen, ClipboardList, LogOut, Package, Plus, Wallet } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -184,7 +185,10 @@ function SellerWorkspace({ name }: { name: string }) {
 
         {section === 'home' && <>
           <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-bold">Minhas vendas de hoje</h2>
-            <button type="button" className={sellerButton} onClick={() => newSale()}>Registrar venda</button>
+            <div className="flex flex-wrap items-start gap-2">
+              <AffiliateLink />
+              <button type="button" className={sellerButton} onClick={() => newSale()}>Registrar venda</button>
+            </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className={card}><p className="text-sm text-slate-600">Pedidos registrados</p><p className="text-2xl font-bold">{summary?.count ?? '—'}</p></div>

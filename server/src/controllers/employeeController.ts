@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import type { Prisma } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../lib/prisma';
 import type { AuthenticatedRequest } from '../middlewares/auth';
@@ -15,6 +16,19 @@ function normalizeAddress(value: unknown) {
   if (value === undefined || value === null) return value;
   if (typeof value !== 'string' || value.trim().length > 300) return false;
   return value.trim() || null;
+}
+
+function commissionSales(sellerId: string): Prisma.SaleWhereInput {
+  return {
+    status: 'COMPLETED',
+    OR: [
+      { affiliateSellerId: sellerId },
+      {
+        employeeId: sellerId,
+        OR: [{ affiliateSellerId: null }, { affiliateSellerId: { isSet: false } }]
+      }
+    ]
+  };
 }
 
 function commissionAmounts(totalCents: number, cardFees: number, commissionBps: number | null) {
@@ -40,7 +54,7 @@ export const employeeController = {
       const [employee, sales] = await Promise.all([
         prisma.user.findUnique({ where: { id: employeeId }, select: { commissionBps: true, active: true } }),
         prisma.sale.aggregate({
-          where: { employeeId, status: 'COMPLETED', createdAt: { gte: start, lt: end } },
+          where: { ...commissionSales(employeeId), createdAt: { gte: start, lt: end } },
           _sum: { totalAmount: true, cardFeeCents: true },
           _count: true
         })
@@ -73,7 +87,7 @@ export const employeeController = {
       const [sales, clients] = await Promise.all([
         prisma.sale.groupBy({
           by: ['paymentMethod'],
-          where: { employeeId: id, status: 'COMPLETED' },
+          where: commissionSales(id),
           _sum: { totalAmount: true, cardFeeCents: true }
         }),
         prisma.client.count({ where: { createdById: id } })
@@ -327,14 +341,17 @@ export const employeeController = {
       const { id } = req.params;
 
       // Verifica se o funcionário possui vendas
-      const salesCount = await prisma.sale.count({ where: { employeeId: id } });
-      if (salesCount > 0) {
+      const [salesCount, contactsCount] = await Promise.all([
+        prisma.sale.count({ where: { OR: [{ employeeId: id }, { affiliateSellerId: id }] } }),
+        prisma.affiliateContact.count({ where: { sellerId: id } })
+      ]);
+      if (salesCount > 0 || contactsCount > 0) {
         // Se possui vendas, em vez de deletar fisicamente, desativa para manter integridade
         await prisma.user.update({
           where: { id },
           data: { active: false }
         });
-        res.json({ message: 'Funcionário desativado com sucesso (vendas associadas preservadas)' });
+        res.json({ message: 'Funcionário desativado com sucesso. Vendas e indicações foram preservadas.' });
         return;
       }
 

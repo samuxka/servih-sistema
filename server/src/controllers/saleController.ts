@@ -254,6 +254,12 @@ export const saleController = {
         }
         await tx.saleItem.deleteMany({ where: { saleId: id } });
         await tx.financeEntry.deleteMany({ where: { saleId: id } });
+        if (sale.affiliateContactId) {
+          await tx.affiliateContact.updateMany({
+            where: { id: sale.affiliateContactId, saleId: id },
+            data: { saleId: null }
+          });
+        }
         await tx.sale.delete({ where: { id } });
       }));
       res.sendStatus(204);

@@ -79,3 +79,12 @@ npm start        # Inicia o Expo bundler
 O seed apaga dados existentes. Somente em banco descartável de desenvolvimento, execute `ALLOW_DEMO_SEED=true npm run seed`. As contas de demonstração usam senhas públicas e devem permanecer fora de produção.
 
 Após alterar o schema, execute `npx prisma generate` e `npx prisma db push`. Configure JWT_SECRET antes de iniciar a API.
+
+## Indicações pelo WhatsApp
+
+Configure `SITE_URL` no ambiente da API com o endereço público da landing page. Depois de atualizar o schema do Prisma e publicar a API, publique o painel e a landing. O botão de compartilhamento no aplicativo estará disponível no próximo build mobile.
+
+- O vendedor copia o link na Área do Vendedor ou compartilha pelo aplicativo. O administrador também pode copiá-lo em Funcionários.
+- O link leva ao site com a indicação. O acesso ao WhatsApp gera um código na mensagem e registra a abertura no painel. O cliente precisa enviar a mensagem com o código.
+- Em Vendas, abra os detalhes do pedido, confira o código recebido e clique em **Vincular indicação**. Cada código pode ser associado a um pedido por vez.
+- O sistema utiliza a taxa de comissão do vendedor indicado após a confirmação do pagamento. O responsável pelo registro do pedido continua visível.
