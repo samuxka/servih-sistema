@@ -77,7 +77,9 @@ export const api = {
   getAffiliateLink: (sellerId?: string) => request<{ url: string }>(
     sellerId ? `/affiliates/sellers/${sellerId}/link` : '/affiliates/me/link'
   ),
-  getAffiliateContacts: () => request<{ id: string; sellerName: string; createdAt: string; saleId: string | null }[]>('/affiliates/contacts'),
+  getAffiliateContacts: (available = false) => request<{ id: string; sellerName: string; createdAt: string; saleId: string | null }[]>(
+    available ? '/affiliates/contacts?available=true' : '/affiliates/contacts'
+  ),
   attributeAffiliateSale: (saleId: string, code: string) =>
     request<Pick<Sale, 'affiliateContactId' | 'affiliateSellerName'>>(`/affiliates/sales/${saleId}`, {
       method: 'PUT',

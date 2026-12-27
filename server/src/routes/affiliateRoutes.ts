@@ -26,7 +26,7 @@ affiliateRoutes.post('/contacts', async (req, res) => {
       data: { sellerId: seller.id, sellerName: seller.name },
       select: { id: true }
     });
-    res.status(201).json({ code: contact.id });
+    res.status(201).json({ code: contact.id, sellerName: seller.name });
   } catch (error) {
     console.error('Erro ao registrar indicação:', error);
     res.status(500).json({ error: 'Não foi possível registrar a indicação' });
@@ -73,9 +73,15 @@ affiliateRoutes.get('/sellers/:id/link', async (req, res) => {
   }
 });
 
-affiliateRoutes.get('/contacts', async (_req, res) => {
+affiliateRoutes.get('/contacts', async (req, res) => {
   try {
-    res.json(await prisma.affiliateContact.findMany({ orderBy: { createdAt: 'desc' }, take: 100 }));
+    res.json(await prisma.affiliateContact.findMany({
+      where: req.query.available === 'true'
+        ? { OR: [{ saleId: null }, { saleId: { isSet: false } }] }
+        : undefined,
+      orderBy: { createdAt: 'desc' },
+      take: 100
+    }));
   } catch (error) {
     console.error('Erro ao consultar indicações:', error);
     res.status(500).json({ error: 'Não foi possível consultar as indicações' });
@@ -88,7 +94,7 @@ affiliateRoutes.put('/sales/:id', async (req, res) => {
   const { id } = req.params;
   const code = typeof req.body?.code === 'string' ? req.body.code.trim().toLowerCase() : '';
   if (!objectId.test(id) || !contactCode.test(code)) {
-    res.status(400).json({ error: 'Informe o código de indicação recebido na mensagem do WhatsApp.' });
+    res.status(400).json({ error: 'Selecione uma indicação válida.' });
     return;
   }
   try {
@@ -106,7 +112,7 @@ affiliateRoutes.put('/sales/:id', async (req, res) => {
       };
       if (sale.affiliateContactId === code && contact.saleId === id) return data;
       if (sale.affiliateContactId || contact.saleId) {
-        throw new AttributionError('A venda ou o código já está vinculado a outra indicação.');
+        throw new AttributionError('A venda ou a indicação já está vinculada.');
       }
       const seller = await tx.user.findUnique({ where: { id: contact.sellerId }, select: { id: true } });
       if (!seller) throw new AttributionError('Vendedor não encontrado.');

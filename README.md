@@ -85,6 +85,6 @@ Após alterar o schema, execute `npx prisma generate` e `npx prisma db push`. Co
 Configure `SITE_URL` no ambiente da API com o endereço público da landing page. Depois de atualizar o schema do Prisma e publicar a API, publique o painel e a landing. O botão de compartilhamento no aplicativo estará disponível no próximo build mobile.
 
 - O vendedor copia o link na Área do Vendedor ou compartilha pelo aplicativo. O administrador também pode copiá-lo em Funcionários.
-- O link leva ao site com a indicação. O acesso ao WhatsApp gera um código na mensagem e registra a abertura no painel. O cliente precisa enviar a mensagem com o código.
-- Em Vendas, abra os detalhes do pedido, confira o código recebido e clique em **Vincular indicação**. Cada código pode ser associado a um pedido por vez.
+- O link leva ao site com a indicação. O acesso ao WhatsApp preenche a mensagem com o nome do vendedor e registra a abertura no painel.
+- Em Vendas, abra os detalhes do pedido, selecione a indicação pelo vendedor e horário da conversa e clique em **Vincular indicação**. Cada indicação pode ser associada a um pedido por vez.
 - O sistema utiliza a taxa de comissão do vendedor indicado após a confirmação do pagamento. O responsável pelo registro do pedido continua visível.
