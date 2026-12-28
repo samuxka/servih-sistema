@@ -2,8 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { 
   Plus, 
   Search, 
-  Edit, 
-  Trash2, 
   Package, 
   Tag, 
   DollarSign, 
@@ -17,6 +15,7 @@ import { api } from '../services/api';
 import { Product } from '../types';
 import { Modal } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { ProductActionMenu, type VisibilityChange } from '../components/ProductActionMenu';
 import { ProductPricingFields, pricingDraft, pricingPayload, salePriceCents, type PricingDraft } from '../components/ProductPricingFields';
 
 export const Products: React.FC = () => {
@@ -25,6 +24,8 @@ export const Products: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
+  const [updatingProducts, setUpdatingProducts] = useState<string[]>([]);
+  const [actionError, setActionError] = useState('');
 
   // Modal Criar/Editar
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -167,6 +168,19 @@ export const Products: React.FC = () => {
     }
   };
 
+  const handleVisibilityChange = async (id: string, change: VisibilityChange) => {
+    setActionError('');
+    setUpdatingProducts(previous => [...previous, id]);
+    try {
+      await api.updateProduct(id, change);
+      setProducts(previous => previous.map(product => product.id === id ? { ...product, ...change } : product));
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Não foi possível atualizar a visibilidade do produto.');
+    } finally {
+      setUpdatingProducts(previous => previous.filter(productId => productId !== id));
+    }
+  };
+
   const handleDelete = async () => {
     if (!deletingProduct) return;
     setIsDeleting(true);
@@ -230,6 +244,8 @@ export const Products: React.FC = () => {
           </select>
         </div>
       </div>
+
+      {actionError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{actionError}</p>}
 
       {/* Grid de Produtos */}
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
@@ -322,22 +338,13 @@ export const Products: React.FC = () => {
                     </td>
 
                     <td className="py-4 px-6 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <button
-                          onClick={() => handleOpenEdit(prod)}
-                          className="p-2 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
-                          title="Editar Produto"
-                        >
-                          <Edit className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => setDeletingProduct(prod)}
-                          className="p-2 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 transition-colors"
-                          title="Remover / Desativar"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
+                      <ProductActionMenu
+                        product={prod}
+                        busy={updatingProducts.includes(prod.id)}
+                        onEdit={() => handleOpenEdit(prod)}
+                        onDelete={() => setDeletingProduct(prod)}
+                        onVisibilityChange={change => void handleVisibilityChange(prod.id, change)}
+                      />
                     </td>
                   </tr>
                 ))}
@@ -356,6 +363,27 @@ export const Products: React.FC = () => {
         title={editingProduct ? 'Editar Produto' : 'Cadastrar Novo Produto'}
       >
         <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="sticky top-0 z-10 grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 shadow-sm">
+            <label className="grid min-w-0 content-start gap-1 text-xs font-semibold text-slate-700">
+              Preço de compra (R$)
+              {pricing ? <input type="number" step="0.01" min="0" max="21474836.47" required
+                value={pricing.purchaseCost} onChange={event => setPricing({ ...pricing, purchaseCost: event.target.value })}
+                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm" /> : (
+                <input type="text" readOnly value="Não cadastrado"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm font-normal text-slate-500" />
+              )}
+            </label>
+            <label className="grid min-w-0 content-start gap-1 text-xs font-semibold text-slate-700">
+              Preço de venda (R$)
+              {pricing ? <output aria-live="polite" className="block rounded-lg bg-indigo-50 px-2.5 py-2 text-sm font-bold text-indigo-700">
+                {pricing.purchaseCost === '' ? '—' : formatCurrency(salePriceCents(pricingPayload(pricing)) / 100)}
+              </output> : (
+                <input type="number" step="0.01" min="0" required value={formData.price}
+                  onChange={event => setFormData({ ...formData, price: event.target.value })}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm" />
+              )}
+            </label>
+          </div>
           {formError && (
             <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-xs">
               {formError}
@@ -374,26 +402,12 @@ export const Products: React.FC = () => {
             />
           </div>
 
-          {pricing ? (
-            <ProductPricingFields draft={pricing} onChange={setPricing} />
-          ) : (
-            <div className="space-y-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Preço de Venda (R$) *</label>
-              <input
-                type="number"
-                step="0.01"
-                required
-                value={formData.price}
-                onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-                placeholder="Ex: 499.90"
-                className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-indigo-500"
-              />
-              <button type="button" className="inline-flex items-center gap-1 text-sm font-semibold text-indigo-700"
-                onClick={() => { loadPricingDefaults().catch(() => setFormError('Não foi possível carregar os padrões de preço.')); }}>
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                Compor preço de venda
-              </button>
-            </div>
+          {pricing ? <ProductPricingFields draft={pricing} onChange={setPricing} /> : (
+            <button type="button" className="inline-flex items-center gap-1 text-sm font-semibold text-indigo-700"
+              onClick={() => { loadPricingDefaults().catch(() => setFormError('Não foi possível carregar os padrões de preço.')); }}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Compor preço de venda
+            </button>
           )}
 
           <label className="flex items-center gap-2 rounded-xl border border-slate-200 p-3 text-xs font-semibold text-slate-700">
@@ -546,7 +560,7 @@ export const Products: React.FC = () => {
               className="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500"
             />
             <label htmlFor="productActiveCheckbox" className="text-xs font-semibold text-slate-700 cursor-pointer">
-              Disponível para venda no Catálogo do App
+              Disponível nos catálogos do site e do aplicativo
             </label>
           </div>
 

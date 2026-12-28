@@ -8,7 +8,6 @@ export type PricingDraft = {
 };
 
 let nextAdjustmentId = 0;
-const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const fieldClass = 'min-w-0 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-500';
 
 export function pricingDraft(pricing?: ProductPricing): PricingDraft {
@@ -41,8 +40,6 @@ export function salePriceCents({ purchaseCostCents, adjustments }: ProductPricin
 }
 
 export function ProductPricingFields({ draft, onChange }: { draft: PricingDraft; onChange: (draft: PricingDraft) => void }) {
-  const total = salePriceCents(pricingPayload(draft));
-
   const updateAdjustment = (id: number, patch: Partial<Adjustment>) => {
     onChange({ ...draft, adjustments: draft.adjustments.map((entry) =>
       entry.id === id ? { ...entry, ...patch, ...(entry.defaultKey ? { overridden: true } : {}) } : entry) });
@@ -51,11 +48,6 @@ export function ProductPricingFields({ draft, onChange }: { draft: PricingDraft;
   return (
     <fieldset className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
       <legend className="px-1 text-sm font-bold text-slate-800">Composição do preço</legend>
-      <label className="grid gap-1 text-xs font-semibold text-slate-700 sm:max-w-xs">
-        Preço de compra (R$)
-        <input type="number" step="0.01" min="0" max="21474836.47" required className={fieldClass}
-          value={draft.purchaseCost} onChange={(event) => onChange({ ...draft, purchaseCost: event.target.value })} />
-      </label>
       <label className="grid gap-1 text-xs font-semibold text-slate-700 sm:max-w-xs">
         RBT12 (R$) · informativo
         <input type="number" step="0.01" min="0" max="21474836.47" className={fieldClass}
@@ -105,10 +97,6 @@ export function ProductPricingFields({ draft, onChange }: { draft: PricingDraft;
         <Plus className="h-4 w-4" aria-hidden="true" />
         Adicionar valor
       </button>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">
-        <span className="text-sm font-bold text-slate-800">Preço de venda</span>
-        <output aria-live="polite" className="text-lg font-bold text-indigo-700">{currency.format(total / 100)}</output>
-      </div>
     </fieldset>
   );
 }

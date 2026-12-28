@@ -248,18 +248,18 @@ export const productController = {
       const updated = await prisma.product.update({
         where: { id },
         data: {
-          name: name ?? product.name,
-          description: description !== undefined ? description : product.description,
-          price: calculated?.price ?? (price !== undefined ? Number(price) : product.price),
+          name: name ?? undefined,
+          description,
+          price: calculated?.price ?? (price !== undefined ? Number(price) : undefined),
           pricing: calculated?.pricing ?? (price !== undefined && Number(price) !== product.price ? null : undefined),
-          stock: stock !== undefined ? Number(stock) : product.stock,
-          category: category ?? product.category,
-          sku: sku !== undefined ? (sku ? String(sku).trim() : null) : product.sku,
-          imageUrl: mainImage,
-          images: imagesList,
+          stock: stock !== undefined ? Number(stock) : undefined,
+          category: category ?? undefined,
+          sku: sku !== undefined ? (sku ? String(sku).trim() : null) : undefined,
+          imageUrl: images !== undefined || imageUrl !== undefined ? mainImage : undefined,
+          images: images !== undefined || imageUrl !== undefined ? imagesList : undefined,
           instagramUrl: instagram,
-          hidePrice: typeof hidePrice === 'boolean' ? hidePrice : product.hidePrice,
-          active: active !== undefined ? Boolean(active) : product.active
+          hidePrice: typeof hidePrice === 'boolean' ? hidePrice : undefined,
+          active: active !== undefined ? Boolean(active) : undefined
         }
       });
 
