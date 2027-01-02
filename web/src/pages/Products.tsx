@@ -16,6 +16,7 @@ import { Product } from '../types';
 import { Modal } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ProductActionMenu, type VisibilityChange } from '../components/ProductActionMenu';
+import { ProductDescriptionEditor } from '../components/ProductDescriptionEditor';
 import { ProductPricingFields, pricingDraft, pricingPayload, salePriceCents, type PricingDraft } from '../components/ProductPricingFields';
 
 export const Products: React.FC = () => {
@@ -540,16 +541,11 @@ export const Products: React.FC = () => {
             </label>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Descrição do Produto</label>
-            <textarea
-              rows={3}
-              value={formData.description}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              placeholder="Descreva detalhes, especificações técnicas e garantia..."
-              className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-indigo-500"
-            />
-          </div>
+          <ProductDescriptionEditor
+            value={formData.description}
+            onChange={(description) => setFormData((previous) => ({ ...previous, description }))}
+            disabled={isSaving}
+          />
 
           <div className="flex items-center gap-2 pt-2">
             <input

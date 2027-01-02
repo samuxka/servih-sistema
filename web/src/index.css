@@ -39,3 +39,43 @@ body:has(.mobile-navigation[open]) {
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
+
+.product-description-preview > :where(:not(:first-child)) {
+  @apply mt-3;
+}
+
+.product-description-preview :is(h1, h2, h3, h4, h5, h6) {
+  @apply font-bold;
+}
+
+.product-description-preview h1 {
+  @apply text-xl;
+}
+
+.product-description-preview h2 {
+  @apply text-lg;
+}
+
+.product-description-preview ul {
+  @apply list-disc pl-5;
+}
+
+.product-description-preview ol {
+  @apply list-decimal pl-5;
+}
+
+.product-description-preview blockquote {
+  @apply border-l-2 border-slate-300 pl-3 text-slate-600;
+}
+
+.product-description-preview a {
+  @apply text-indigo-700 underline;
+}
+
+.product-description-preview code {
+  @apply rounded bg-slate-100 px-1;
+}
+
+.product-description-preview pre {
+  @apply overflow-x-auto rounded-lg bg-slate-100 p-3;
+}
